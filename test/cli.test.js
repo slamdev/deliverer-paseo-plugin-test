@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -51,4 +51,74 @@ test("watering an unknown plant is refused", () => {
   const { status, stderr } = plantCare("2026-05-01", "water", "Ficus");
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
+});
+
+test("the list shows the room of a plant that has one, and keeps the order", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Monstera (Kitchen)\n2026-05-02  Cactus\n");
+});
+
+test("--room may stand anywhere after the command, and a room of several words is kept as typed", () => {
+  plantCare("2026-05-01", "add", "--room", " Living  room ", "Monstera", "7");
+  plantCare("2026-05-01", "add", "Cactus", "--room", "kitchen", "30");
+  assert.equal(
+    plantCare("2026-05-01", "list").stdout,
+    "2026-05-01  Monstera ( Living  room )\n2026-05-01  Cactus (kitchen)\n",
+  );
+});
+
+function assertUsageRefusal(...args) {
+  const before = plantCare("2026-05-01", "list").stdout;
+  const { status, stdout, stderr } = plantCare("2026-05-02", ...args);
+  assert.equal(status, 1, args.join(" "));
+  assert.equal(stdout, "");
+  assert.match(stderr, /^plant-care add <name> <days> \[--room <room>\]/);
+  assert.equal(plantCare("2026-05-01", "list").stdout, before);
+}
+
+test("a missing, empty, blank or repeated room is refused with the usage text", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  assertUsageRefusal("add", "Cactus", "30", "--room");
+  assertUsageRefusal("add", "Cactus", "30", "--room", "");
+  assertUsageRefusal("add", "Cactus", "30", "--room", "   ");
+  assertUsageRefusal("add", "Cactus", "30", "--room", "Kitchen", "--room", "Hall");
+  assertUsageRefusal("add", "Cactus", "30", "--room", "--room");
+});
+
+test("leftover words are refused with the usage text in every command", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  assertUsageRefusal("add", "Cactus", "30", "Kitchen");
+  assertUsageRefusal("add", "Cactus", "30", "--room=Kitchen");
+  assertUsageRefusal("water", "Monstera", "today");
+  assertUsageRefusal("water", "Monstera", "--room", "Kitchen");
+  assertUsageRefusal("add", "Cactus");
+  assertUsageRefusal("list", "Kitchen");
+  assertUsageRefusal("list", "--rooom", "Kitchen");
+  assertUsageRefusal("due", "Kitchen");
+});
+
+test("the usage check comes before all other checks", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  assertUsageRefusal("add", "Monstera", "0", "extra");
+  assertUsageRefusal("water", "Ficus", "extra");
+  assertUsageRefusal("add", "Monstera", "7", "--room", "");
+});
+
+test("a dash does not make a word an option, and a known name is refused whatever the room", () => {
+  assert.equal(plantCare("2026-05-01", "add", "Monstera", "-3").stderr, "The interval is a whole number of days, at least 1\n");
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const { status, stderr } = plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  assert.equal(status, 1);
+  assert.equal(stderr, "Monstera is there already\n");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera\n");
+});
+
+test("plants saved before rooms existed are listed, due and watered as before", () => {
+  const saved = [{ name: "Monstera", interval: 7, lastWatered: "2026-04-28" }, { name: "Cactus", interval: 30, lastWatered: null }];
+  writeFileSync(path.join(folder, "plants.json"), JSON.stringify(saved, null, 2));
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-05  Monstera\n2026-05-01  Cactus\n");
+  assert.equal(plantCare("2026-05-01", "due").stdout, "Cactus\n");
+  assert.equal(plantCare("2026-05-01", "water", "Cactus").status, 0);
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-05  Monstera\n2026-05-31  Cactus\n");
 });
