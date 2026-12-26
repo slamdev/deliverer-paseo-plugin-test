@@ -179,3 +179,57 @@ test("plants saved before rooms existed can be filtered", () => {
     assert.deepEqual({ status, stdout }, { status: 0, stdout: "" });
   }
 });
+
+test("a move puts a plant in a room, from no room or from another room, and prints nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const first = plantCare("2026-05-01", "move", "Monstera", "Kitchen");
+  assert.deepEqual([first.status, first.stdout, first.stderr], [0, "", ""]);
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Kitchen)\n");
+  const second = plantCare("2026-05-01", "move", "Monstera", "Hall");
+  assert.deepEqual([second.status, second.stdout, second.stderr], [0, "", ""]);
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Hall)\n");
+});
+
+test("a move keeps the interval, the last watering and the order, also to the room the plant is in", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "water", "Monstera");
+  assert.equal(plantCare("2026-05-02", "move", "Monstera", "Kitchen").status, 0);
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera (Kitchen)\n2026-05-02  Cactus\n");
+  plantCare("2026-05-02", "move", "Monstera", "Hall");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera (Hall)\n2026-05-02  Cactus\n");
+  plantCare("2026-05-08", "water", "Monstera");
+  assert.equal(plantCare("2026-05-08", "list").stdout, "2026-05-15  Monstera (Hall)\n2026-05-08  Cactus\n");
+});
+
+test("moving an unknown plant is refused and changes nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const { status, stdout, stderr } = plantCare("2026-05-01", "move", "Ficus", "Kitchen");
+  assert.deepEqual([status, stdout, stderr], [1, "", "There is no Ficus\n"]);
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera\n");
+});
+
+test("a move keeps a room of several words as typed", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "move", "Monstera", " Living  room ");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera ( Living  room )\n");
+});
+
+test("a move with a missing or empty room, or leftover words, is refused with the usage text", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  assertUsageRefusal("move", "Monstera");
+  assertUsageRefusal("move", "Ficus");
+  assertUsageRefusal("move", "Monstera", "");
+  assertUsageRefusal("move", "Monstera", "   ");
+  assertUsageRefusal("move", "Monstera", "Living", "room");
+  assertUsageRefusal("move", "Monstera", "--room", "Kitchen");
+  assertUsageRefusal("move", "Monstera", "Kitchen", "--room");
+  assertUsageRefusal("move", "Monstera", "--room");
+});
+
+test("a plant saved before rooms existed can be moved into a room", () => {
+  const saved = [{ name: "Monstera", interval: 7, lastWatered: "2026-04-28" }, { name: "Cactus", interval: 30, lastWatered: null }];
+  writeFileSync(path.join(folder, "plants.json"), JSON.stringify(saved, null, 2));
+  assert.equal(plantCare("2026-05-01", "move", "Monstera", "Kitchen").status, 0);
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-05  Monstera (Kitchen)\n2026-05-01  Cactus\n");
+});
