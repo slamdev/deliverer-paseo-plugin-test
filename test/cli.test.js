@@ -122,3 +122,60 @@ test("plants saved before rooms existed are listed, due and watered as before", 
   assert.equal(plantCare("2026-05-01", "water", "Cactus").status, 0);
   assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-05  Monstera\n2026-05-31  Cactus\n");
 });
+
+test("list --room lists only the plants of that room, with the room and in order", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Hall");
+  plantCare("2026-05-01", "add", "Aloe", "14", "--room", "Kitchen");
+  const { status, stdout } = plantCare("2026-05-01", "list", "--room", "Kitchen");
+  assert.equal(status, 0);
+  assert.equal(stdout, "2026-05-01  Monstera (Kitchen)\n2026-05-01  Aloe (Kitchen)\n");
+});
+
+test("due --room names only the due plants of that room, in order", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Hall");
+  plantCare("2026-05-01", "add", "Basil", "2", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Aloe", "14", "--room", "Kitchen");
+  plantCare("2026-05-01", "water", "Basil");
+  const { status, stdout } = plantCare("2026-05-01", "due", "--room", "Kitchen");
+  assert.equal(status, 0);
+  assert.equal(stdout, "Monstera\nAloe\n");
+});
+
+test("a room filter matches exactly, and without a match prints nothing and succeeds", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Living room");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  assert.equal(plantCare("2026-05-01", "list", "--room", "Living room").stdout, "2026-05-01  Monstera (Living room)\n");
+  assert.equal(plantCare("2026-05-01", "due", "--room", "Living room").stdout, "Monstera\n");
+  for (const command of ["list", "due"]) {
+    for (const room of ["living room", "Living", "Living room ", "Hall"]) {
+      const { status, stdout, stderr } = plantCare("2026-05-01", command, "--room", room);
+      assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: "", stderr: "" }, `${command} ${room}`);
+    }
+  }
+});
+
+test("a filter with a bad room or leftover words is refused with the usage text", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  for (const command of ["list", "due"]) {
+    assertUsageRefusal(command, "--room");
+    assertUsageRefusal(command, "--room", "");
+    assertUsageRefusal(command, "--room", "   ");
+    assertUsageRefusal(command, "--room", "Kitchen", "--room", "Kitchen");
+    assertUsageRefusal(command, "--room", "Living", "room");
+    assertUsageRefusal(command, "--rooom", "Kitchen");
+    assertUsageRefusal(command, "--room=Kitchen");
+  }
+});
+
+test("plants saved before rooms existed can be filtered", () => {
+  const saved = [{ name: "Monstera", interval: 7, lastWatered: null }];
+  writeFileSync(path.join(folder, "plants.json"), JSON.stringify(saved, null, 2));
+  for (const command of ["list", "due"]) {
+    const { status, stdout } = plantCare("2026-05-01", command, "--room", "Kitchen");
+    assert.deepEqual({ status, stdout }, { status: 0, stdout: "" });
+  }
+});
