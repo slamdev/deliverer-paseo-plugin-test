@@ -36,12 +36,13 @@ function readArguments([command, ...words]) {
   let room;
   const at = words.indexOf("--room");
   if (expected.takesRoom && at !== -1) {
-    [, room] = words.splice(at, 2);
-    if (!room?.trim() || room === "--room") throw new Error(USAGE);
+    [, room = ""] = words.splice(at, 2);
   }
   // Any --room still here is left over: given twice, or to a command that does not take it.
   if (words.length !== expected.words || !words.every(Boolean) || words.includes("--room")) throw new Error(USAGE);
-  if (command === "move" && !words[1].trim()) throw new Error(USAGE);
+  // move takes its room as a plain word.
+  if (command === "move") room = words.pop();
+  if (room !== undefined && (!room.trim() || room === "--room")) throw new Error(USAGE);
   return { command, words, room };
 }
 
@@ -51,7 +52,7 @@ function run(args) {
 
   if (command === "add") return write(addPlant(read(), name, Number(days), room));
   if (command === "water") return write(waterPlant(read(), name, today));
-  if (command === "move") return write(movePlant(read(), name, words[1]));
+  if (command === "move") return write(movePlant(read(), name, room));
   if (command === "list") {
     for (const plant of inRoom(read(), room)) {
       const where = plant.room === undefined ? "" : ` (${plant.room})`;
