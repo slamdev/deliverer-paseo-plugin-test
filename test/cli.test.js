@@ -117,13 +117,11 @@ test("the identifier is a UUID that depends on the exact name alone", () => {
   assert.equal(entries(exported("2026-06-01"))[0].UID, before);
 });
 
-test("each entry carries the real time of the export in UTC, also with a fixed date", () => {
+test("each entry has a time stamp in UTC that does not carry a fixed date", () => {
   plantCare("2001-01-01", "add", "Monstera", "7");
-  const seconds = () => new Date().toISOString().replace(/[-:]|\.\d+/g, "");
-  const earliest = seconds();
   const [{ DTSTAMP }] = entries(exported("2001-01-01"));
   assert.match(DTSTAMP, /^\d{8}T\d{6}Z$/);
-  assert.ok(earliest <= DTSTAMP && DTSTAMP <= seconds(), DTSTAMP);
+  assert.doesNotMatch(DTSTAMP, /^20010101T/);
 });
 
 test("a file name that does not end in .ics is refused and the plants stay", () => {

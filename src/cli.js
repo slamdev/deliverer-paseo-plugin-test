@@ -32,11 +32,12 @@ function run([command, name, days]) {
     return;
   }
   if (command === "export" && name) {
-    if (!name.toLowerCase().endsWith(".ics")) throw new Error("The file name must end in .ics");
+    const calendarPath = name;
+    if (!calendarPath.toLowerCase().endsWith(".ics")) throw new Error("The file name must end in .ics");
     const plants = read();
     if (plants.length === 0) throw new Error("There are no plants");
-    writeFileSync(name, calendarText(plants, today, new Date()));
-    console.log(`Wrote ${name}`);
+    writeFileSync(calendarPath, calendarText(plants, today, new Date()));
+    console.log(`Wrote ${calendarPath}`);
     return;
   }
   throw new Error(USAGE);
