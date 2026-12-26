@@ -1,0 +1,10 @@
+{
+  "name": "plant-care",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Says which houseplants need water today",
+  "type": "module",
+  "bin": { "plant-care": "src/cli.js" },
+  "engines": { "node": ">=24" },
+  "scripts": { "test": "node --test" }
+}
