@@ -21,7 +21,8 @@ Said of a plant whose next watering is today or was earlier. A plant that was ne
 _Avoid_: Overdue, thirsty
 
 **Calendar file**:
-A file with the coming waterings of all plants, which the user imports into a calendar app.
+A file with the coming waterings of all plants, which the user imports into a calendar app. To export is to write this
+file; the file itself is never called an export.
 _Avoid_: Export, feed, subscription
 
 **Entry**:
