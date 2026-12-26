@@ -25,5 +25,6 @@ A file with the coming waterings of all plants, which the user imports into a ca
 _Avoid_: Export, feed, subscription
 
 **Entry**:
-What a calendar app shows, after an import, for a day on which water is needed.
+What a calendar app shows, after an import, for one plant on a day it needs water. Two plants on the same day are two
+entries.
 _Avoid_: Event, appointment
