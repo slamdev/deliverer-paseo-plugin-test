@@ -12,6 +12,30 @@ function uuidOf(name) {
   return bytes.toString("hex").replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
 }
 
+// A text value as RFC 5545, 3.3.11, writes it. It cannot hold control characters other than a tab.
+function escaped(text) {
+  return text
+    .replace(/[\\;,]/g, "\\$&")
+    .replace(/\r\n|\r|\n/g, "\\n")
+    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "");
+}
+
+// Folds a line into lines of at most 75 octets, between characters. The space of a continuation counts.
+function folded(line) {
+  let text = "";
+  let octets = 0;
+  for (const character of line) {
+    const size = Buffer.byteLength(character);
+    if (octets + size > 75) {
+      text += "\r\n ";
+      octets = 1;
+    }
+    text += character;
+    octets += size;
+  }
+  return text;
+}
+
 export function calendarText(plants, today, now) {
   const stamp = now.toISOString().replace(/[-:]|\.\d+/g, "");
   const lines = [
@@ -24,11 +48,11 @@ export function calendarText(plants, today, now) {
       `DTSTAMP:${stamp}`,
       `DTSTART;VALUE=DATE:${nextWatering(plant, today).replaceAll("-", "")}`,
       `RRULE:FREQ=DAILY;INTERVAL=${plant.interval}`,
-      `SUMMARY:Water ${plant.name}`,
+      `SUMMARY:Water ${escaped(plant.name)}`,
       "TRANSP:TRANSPARENT",
       "END:VEVENT",
     ]),
     "END:VCALENDAR",
   ];
-  return lines.map((line) => `${line}\r\n`).join("");
+  return lines.map((line) => `${folded(line)}\r\n`).join("");
 }

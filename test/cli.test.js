@@ -75,7 +75,7 @@ function exported(today) {
 }
 
 function entries(calendar) {
-  return [...calendar.matchAll(/BEGIN:VEVENT\r\n(.*?)END:VEVENT\r\n/gs)].map(([, body]) =>
+  return [...calendar.replaceAll("\r\n ", "").matchAll(/BEGIN:VEVENT\r\n(.*?)END:VEVENT\r\n/gs)].map(([, body]) =>
     Object.fromEntries(body.trimEnd().split("\r\n").map((line) => line.split(/:(.*)/s, 2))),
   );
 }
@@ -179,4 +179,63 @@ test("an export without a path shows the usage text", () => {
   assert.match(stderr, /^plant-care export <file> +write a calendar file with all plants$/m);
   assert.equal(stdout, "");
   assert.equal(status, 1);
+});
+
+test("commas, semicolons, backslashes and line breaks in a name are escaped in the title, a colon is not", () => {
+  for (const name of ["Fig, big; old", "C:\\new", "Aloe\nvera", "Ivy\r\nleft\rright"]) {
+    plantCare("2026-05-01", "add", name, "7");
+  }
+  const titles = entries(exported("2026-05-01")).map((entry) => entry.SUMMARY);
+  assert.deepEqual(titles, [
+    String.raw`Water Fig\, big\; old`,
+    String.raw`Water C:\\new`,
+    String.raw`Water Aloe\nvera`,
+    String.raw`Water Ivy\nleft\nright`,
+  ]);
+});
+
+// The lines of the file as bytes, so that a fold inside a character shows.
+function rawLines(name) {
+  const bytes = readFileSync(path.join(folder, name));
+  const lines = [];
+  let start = 0;
+  for (let end = bytes.indexOf("\r\n"); end !== -1; end = bytes.indexOf("\r\n", start)) {
+    lines.push(bytes.subarray(start, end));
+    start = end + 2;
+  }
+  assert.equal(start, bytes.length, "the last line ends in CRLF");
+  return lines;
+}
+
+test("a line of 75 octets stays whole, and a longer one is folded with a space that counts", () => {
+  const whole = "a".repeat(75 - "SUMMARY:Water ".length);
+  const long = "b".repeat(200);
+  plantCare("2026-05-01", "add", whole, "7");
+  plantCare("2026-05-01", "add", long, "7");
+  exported("2026-05-01");
+  const lines = rawLines("plants.ics").map(String);
+  assert.ok(lines.includes(`SUMMARY:Water ${whole}`));
+  const first = lines.indexOf(`SUMMARY:Water ${"b".repeat(61)}`);
+  assert.deepEqual(lines.slice(first + 1, first + 4), [` ${"b".repeat(74)}`, ` ${"b".repeat(65)}`, "TRANSP:TRANSPARENT"]);
+});
+
+test("a long name with characters of several bytes is folded between characters and whole after unfolding", () => {
+  // Characters of 2, 3 and 4 octets, shifted by one octet each time, so that folds meet every position in them.
+  const names = ["", "x", "xx", "xxx"].map((shift) => shift + "é水🌱".repeat(30));
+  for (const name of names) plantCare("2026-05-01", "add", name, "7");
+  const calendar = exported("2026-05-01");
+  const utf8 = new TextDecoder("utf-8", { fatal: true });
+  for (const line of rawLines("plants.ics")) {
+    assert.ok(line.length <= 75, `${line.length} octets`);
+    assert.doesNotThrow(() => utf8.decode(line));
+  }
+  assert.deepEqual(
+    entries(calendar).map((entry) => entry.SUMMARY),
+    names.map((name) => `Water ${name}`),
+  );
+});
+
+test("control characters that a calendar file cannot hold are left out of the title, a tab stays", () => {
+  plantCare("2026-05-01", "add", "Aloe\u0001 \u001b\u007fvera\tbig", "7");
+  assert.equal(entries(exported("2026-05-01"))[0].SUMMARY, "Water Aloe vera\tbig");
 });
