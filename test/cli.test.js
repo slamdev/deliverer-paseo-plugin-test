@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -52,3 +52,101 @@ test("watering an unknown plant is refused", () => {
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
 });
+
+test("the list shows the room of a plant after its name, in the same order", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Living room");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Kitchen");
+  assert.equal(
+    plantCare("2026-05-01", "list").stdout,
+    "2026-05-01  Monstera (Living room)\n2026-05-01  Cactus\n2026-05-01  Fern (Kitchen)\n",
+  );
+});
+
+test("--room may stand before, between or after the other words", () => {
+  plantCare("2026-05-01", "add", "--room", "Hall", "Monstera", "7");
+  plantCare("2026-05-01", "add", "Cactus", "--room", "Study", "30");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Kitchen");
+  assert.equal(
+    plantCare("2026-05-01", "list").stdout,
+    "2026-05-01  Monstera (Hall)\n2026-05-01  Cactus (Study)\n2026-05-01  Fern (Kitchen)\n",
+  );
+});
+
+const PLANTS_WITHOUT_ROOMS = `[{ "name": "Monstera", "interval": 7, "lastWatered": null }]\n`;
+
+function savePlants(text) {
+  writeFileSync(path.join(folder, "plants.json"), text);
+}
+
+function savedPlants() {
+  return readFileSync(path.join(folder, "plants.json"), "utf8");
+}
+
+test("list, due and water work on plants saved without rooms", () => {
+  savePlants(PLANTS_WITHOUT_ROOMS);
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera\n");
+  assert.equal(plantCare("2026-05-01", "due").stdout, "Monstera\n");
+  assert.equal(plantCare("2026-05-01", "water", "Monstera").status, 0);
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-08  Monstera\n");
+});
+
+test("a watered plant keeps its room", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "water", "Monstera");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-08  Monstera (Kitchen)\n");
+});
+
+const REFUSED = {
+  "a missing word": [["add"], ["add", "Fern"], ["add", "Fern", "--room", "Hall"], ["water"]],
+  "a word too many": [
+    ["add", "Fern", "3", "Kitchen"],
+    ["water", "Monstera", "now"],
+    ["water", "Ficus", "now"],
+    ["list", "Kitchen"],
+    ["due", "Kitchen"],
+  ],
+  "--room where it is not taken": [
+    ["water", "Monstera", "--room", "Hall"],
+    ["water", "--room", "Monstera"],
+    ["list", "--room", "Hall"],
+    ["list", "--room"],
+    ["due", "--room", "Hall"],
+    ["due", "--room"],
+  ],
+  "--room without a word after it": [["add", "Fern", "3", "--room"]],
+  "--room more than once": [
+    ["add", "Fern", "3", "--room", "Hall", "--room", "Study"],
+    ["add", "Fern", "3", "--room", "--room"],
+    ["add", "--room", "--room", "Fern", "3"],
+  ],
+  "a blank room name": [
+    ["add", "Fern", "3", "--room", ""],
+    ["add", "Fern", "3", "--room", " \t"],
+  ],
+  "a word that starts with --room=": [
+    ["add", "--room=Kitchen", "3"],
+    ["add", "Fern", "--room=Kitchen"],
+    ["add", "Fern", "3", "--room=Kitchen"],
+    ["add", "Cactus", "5", "--room", "--room=Hall"],
+    ["water", "--room=Kitchen"],
+    ["water", "Monstera", "--room="],
+    ["list", "--room=Kitchen"],
+    ["due", "--room=Kitchen"],
+    ["--room=Kitchen", "list"],
+  ],
+};
+
+for (const [mistake, commands] of Object.entries(REFUSED)) {
+  test(`${mistake} is refused with the usage text, and nothing changes`, () => {
+    savePlants(PLANTS_WITHOUT_ROOMS);
+    for (const words of commands) {
+      const { status, stdout, stderr } = plantCare("2026-05-01", ...words);
+      const line = JSON.stringify(words);
+      assert.match(stderr, /^plant-care add <name> <days> \[--room <room>\]/, line);
+      assert.equal(stdout, "", line);
+      assert.equal(status, 1, line);
+      assert.equal(savedPlants(), PLANTS_WITHOUT_ROOMS, line);
+    }
+  });
+}
