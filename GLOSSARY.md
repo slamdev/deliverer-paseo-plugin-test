@@ -19,3 +19,11 @@ _Avoid_: Event, care
 **Due**:
 Said of a plant whose next watering is today or was earlier. A plant that was never watered is due.
 _Avoid_: Overdue, thirsty
+
+**Room**:
+The place in the home where a **Plant** is, known by its name. A plant is in one room at most, and may have none.
+_Avoid_: Location, place, area
+
+**Move**:
+To put a **Plant** in another **Room**, or in its first one.
+_Avoid_: Relocate, assign, transfer
