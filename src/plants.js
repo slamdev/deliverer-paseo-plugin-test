@@ -1,4 +1,6 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
+// Later years have more than four digits, which the dates here can't hold.
+const LAST_DATE = "9999-12-31";
 
 function addDays(date, days) {
   return new Date(Date.parse(date) + days * DAY_MS).toISOString().slice(0, 10);
@@ -8,8 +10,9 @@ function withoutSnooze({ snoozedUntil, ...plant }) {
   return plant;
 }
 
-function requirePlant(plants, name) {
+function updatePlant(plants, name, change) {
   if (!plants.some((plant) => plant.name === name)) throw new Error(`There is no ${name}`);
+  return plants.map((plant) => (plant.name === name ? change(plant) : plant));
 }
 
 export function addPlant(plants, name, interval) {
@@ -19,23 +22,21 @@ export function addPlant(plants, name, interval) {
 }
 
 export function waterPlant(plants, name, today) {
-  requirePlant(plants, name);
-  return plants.map((plant) => (plant.name === name ? { ...withoutSnooze(plant), lastWatered: today } : plant));
+  return updatePlant(plants, name, (plant) => ({ ...withoutSnooze(plant), lastWatered: today }));
 }
 
 export function snoozePlant(plants, name, days, today) {
-  requirePlant(plants, name);
-  if (!Number.isInteger(days) || days < 1) throw new Error("The days are a whole number, at least 1");
-  return plants.map((plant) => {
-    if (plant.name !== name) return plant;
+  return updatePlant(plants, name, (plant) => {
+    if (!Number.isInteger(days) || days < 1) throw new Error("The days are a whole number, at least 1");
     const next = nextWatering(withoutSnooze(plant), today);
-    return { ...plant, snoozedUntil: addDays(next > today ? next : today, days) };
+    const from = next > today ? next : today;
+    if (days > (Date.parse(LAST_DATE) - Date.parse(from)) / DAY_MS) throw new Error(`A snooze can't go past ${LAST_DATE}`);
+    return { ...plant, snoozedUntil: addDays(from, days) };
   });
 }
 
 export function wakePlant(plants, name) {
-  requirePlant(plants, name);
-  return plants.map((plant) => (plant.name === name ? withoutSnooze(plant) : plant));
+  return updatePlant(plants, name, withoutSnooze);
 }
 
 export function nextWatering(plant, today) {
