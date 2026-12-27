@@ -16,6 +16,11 @@ _Avoid_: Frequency, period
 One time a plant was given water, on a date.
 _Avoid_: Event, care
 
+**Next watering**:
+The date a **Plant** needs water next: its last **Watering** plus its **Interval**, even if that date has passed. For a
+plant that was never watered it is today.
+_Avoid_: Due date, deadline
+
 **Due**:
 Said of a plant whose next watering is today or was earlier. A plant that was never watered is due.
 _Avoid_: Overdue, thirsty
@@ -25,5 +30,6 @@ A file that says when each **Plant** needs water, made for the user to import in
 _Avoid_: Export, feed, subscription
 
 **Calendar entry**:
-What stands for one **Plant** in the **Calendar file**. It repeats with the plant's **Interval**.
+What stands for one **Plant** in the **Calendar file**. It starts on the plant's **Next watering** and
+repeats with its **Interval**.
 _Avoid_: Event, appointment
