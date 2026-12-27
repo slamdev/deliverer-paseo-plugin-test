@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -19,6 +19,10 @@ function plantCare(today, ...args) {
   const cli = path.resolve(import.meta.dirname, "../src/cli.js");
   const env = { ...process.env, PLANT_CARE_FILE: path.join(folder, "plants.json"), PLANT_CARE_TODAY: today };
   return spawnSync(process.execPath, [cli, ...args], { env, encoding: "utf8" });
+}
+
+function plantsFile() {
+  return readFileSync(path.join(folder, "plants.json"), "utf8");
 }
 
 test("a plant that was never watered is due", () => {
@@ -52,3 +56,43 @@ test("watering an unknown plant is refused", () => {
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
 });
+
+test("the list shows the room of a plant that was added in one", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "water", "Cactus");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Monstera (Kitchen)\n2026-05-31  Cactus\n");
+});
+
+test("a room name with spaces is shown whole, and watering keeps it", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Living room");
+  plantCare("2026-05-01", "water", "Monstera");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera (Living room)\n");
+});
+
+test("due shows only the name of a plant in a room", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  assert.equal(plantCare("2026-05-01", "due").stdout, "Monstera\n");
+});
+
+for (const [what, ...room] of [["a missing", "--room"], ["an empty", "--room", ""]]) {
+  test(`${what} room name is refused and changes nothing`, () => {
+    plantCare("2026-05-01", "add", "Cactus", "30");
+    const before = plantsFile();
+    const { status, stderr } = plantCare("2026-05-01", "add", "Monstera", "7", ...room);
+    assert.equal(status, 1);
+    assert.match(stderr, /^plant-care add <name> <days> \[--room <room>\]/);
+    assert.equal(plantsFile(), before);
+  });
+}
+
+for (const [how, ...room] of [["without a room"], ["with a room", "--room", "Kitchen"]]) {
+  test(`an interval below 1 is refused for a plant ${how}`, () => {
+    plantCare("2026-05-01", "add", "Cactus", "30");
+    const before = plantsFile();
+    const { status, stderr } = plantCare("2026-05-01", "add", "Monstera", "-1", ...room);
+    assert.equal(status, 1);
+    assert.equal(stderr, "The interval is a whole number of days, at least 1\n");
+    assert.equal(plantsFile(), before);
+  });
+}
