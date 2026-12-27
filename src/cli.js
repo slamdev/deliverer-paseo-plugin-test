@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { parseArgs } from "node:util";
 import { addPlant, duePlants, nextWatering, waterPlant } from "./plants.js";
 
-const USAGE = `plant-care add <name> <days>   add a plant and its interval
-plant-care water <name>        note that a plant was watered today
-plant-care list                show all plants and when each needs water next
-plant-care due                 show the plants that need water today`;
+const USAGE = `plant-care add <name> <days> [--room <room>]   add a plant and its interval
+plant-care water <name>                        note that a plant was watered today
+plant-care list                                show all plants and when each needs water next
+plant-care due                                 show the plants that need water today`;
 
 const file = process.env.PLANT_CARE_FILE ?? "plants.json";
 const today = process.env.PLANT_CARE_TODAY ?? new Date().toISOString().slice(0, 10);
@@ -18,11 +19,18 @@ function write(plants) {
   writeFileSync(file, `${JSON.stringify(plants, null, 2)}\n`);
 }
 
-function run([command, name, days]) {
-  if (command === "add" && name && days) return write(addPlant(read(), name, Number(days)));
+function run([command, ...rest]) {
+  const { values, positionals } = parseArgs({ args: rest, options: { room: { type: "string" } }, strict: false });
+  const [name, days] = positionals;
+  const { room } = values;
+  const noRoomName = room === "" || room === true; // parseArgs gives true for --room with nothing after it
+  if (command === "add" && name && days && !noRoomName) return write(addPlant(read(), name, Number(days), room));
   if (command === "water" && name) return write(waterPlant(read(), name, today));
   if (command === "list") {
-    for (const plant of read()) console.log(`${nextWatering(plant, today)}  ${plant.name}`);
+    for (const plant of read()) {
+      const inRoom = plant.room === undefined ? "" : `  (${plant.room})`;
+      console.log(`${nextWatering(plant, today)}  ${plant.name}${inRoom}`);
+    }
     return;
   }
   if (command === "due") {
