@@ -6,6 +6,11 @@ export function addPlant(plants, name, interval, room) {
   return [...plants, { name, interval, lastWatered: null, ...(room && { room }) }];
 }
 
+// Without a room, these are all plants.
+export function plantsInRoom(plants, room) {
+  return room === undefined ? plants : plants.filter((plant) => plant.room === room);
+}
+
 export function waterPlant(plants, name, today) {
   if (!plants.some((plant) => plant.name === name)) throw new Error(`There is no ${name}`);
   return plants.map((plant) => (plant.name === name ? { ...plant, lastWatered: today } : plant));
