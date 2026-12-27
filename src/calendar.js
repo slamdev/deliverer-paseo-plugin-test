@@ -10,8 +10,8 @@ function entry(plant, today, stamp) {
     "BEGIN:VEVENT",
     `UID:${plant.id}`,
     `DTSTAMP:${stamp}`,
-    `DTSTART;VALUE=DATE:${basic(start)}`,
-    `DTEND;VALUE=DATE:${basic(addDays(start, 1))}`,
+    `DTSTART;VALUE=DATE:${toCalendarFormat(start)}`,
+    `DTEND;VALUE=DATE:${toCalendarFormat(addDays(start, 1))}`,
     `RRULE:FREQ=DAILY;INTERVAL=${plant.interval}`,
     `SUMMARY:Water ${escapeText(plant.name)}`,
     `DESCRIPTION:Interval: every ${plant.interval === 1 ? "day" : `${plant.interval} days`}`,
@@ -21,12 +21,12 @@ function entry(plant, today, stamp) {
 }
 
 // The calendar file's form of a date or a UTC time: 2026-12-27T12:00:00.000Z is 20261227T120000Z.
-function basic(value) {
+function toCalendarFormat(value) {
   return value.replace(/[-:]|\.\d+/g, "");
 }
 
 export function calendarText(plants, today, now) {
-  const stamp = basic(now.toISOString());
+  const stamp = toCalendarFormat(now.toISOString());
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",

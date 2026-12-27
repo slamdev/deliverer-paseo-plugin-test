@@ -7,7 +7,7 @@ const USAGE = `plant-care add <name> <days>   add a plant and its interval
 plant-care water <name>        note that a plant was watered today
 plant-care list                show all plants and when each needs water next
 plant-care due                 show the plants that need water today
-plant-care export <file>       write the waterings to a calendar file (.ics)`;
+plant-care export <file>       write the planned waterings to a calendar file (.ics)`;
 
 const file = process.env.PLANT_CARE_FILE ?? "plants.json";
 const today = process.env.PLANT_CARE_TODAY ?? new Date().toISOString().slice(0, 10);
