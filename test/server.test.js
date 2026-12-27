@@ -63,3 +63,11 @@ test("a note that is left on the web page is shown there", async () => {
   assert.equal(answer.status, 200);
   assert.match(await answer.text(), /<em>Look for pests<\/em>/);
 });
+
+test("a note is shown on the web page as it was typed", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "note", "Monstera", "<script>alert(1)</script>");
+  const address = await serve("2026-05-01");
+  assert.match(await (await fetch(address)).text(), /<em>&lt;script&gt;alert\(1\)&lt;\/script&gt;<\/em>/);
+  assert.match(String(plantCare("2026-05-01", "list").stdout), /\(<script>alert\(1\)<\/script>\)/);
+});

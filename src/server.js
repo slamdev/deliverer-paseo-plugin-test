@@ -9,7 +9,7 @@ const escapeHtml = (text) => text.replace(/[&<>"']/g, (character) => ENTITIES[ch
 function row(plant, today) {
   const photo = `/photos/${encodeURIComponent(plant.name)}.jpg`;
   const name = escapeHtml(plant.name);
-  return `<li><img src="${photo}" alt=""> ${name}: ${nextWatering(plant, today)} <em>${shownNote(plant, today)}</em>
+  return `<li><img src="${photo}" alt=""> ${name}: ${nextWatering(plant, today)} <em>${escapeHtml(shownNote(plant, today))}</em>
 <form method="post" action="/notes">
 <input type="hidden" name="plant" value="${name}">
 <input name="text" aria-label="Note on ${name}">
