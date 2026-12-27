@@ -1,5 +1,16 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import {
+  accessSync,
+  chmodSync,
+  constants,
+  existsSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { addNote, addPlant, duePlants, nextWatering, shownNote, waterPlant } from "./plants.js";
 import { serve } from "./server.js";
 
@@ -20,17 +31,27 @@ function read() {
 }
 
 function write(plants) {
+  const json = `${JSON.stringify(plants, null, 2)}\n`;
+  // A new file has no plants to lose. Writing it directly also follows a link that points to no file yet.
+  if (!existsSync(file)) return writeFileSync(file, json);
   // Written beside the file and then moved over it, so that a write that fails halfway leaves the old plants.
-  const target = existsSync(file) ? realpathSync(file) : file;
-  writeFileSync(`${target}.tmp`, `${JSON.stringify(plants, null, 2)}\n`);
-  renameSync(`${target}.tmp`, target);
+  const target = realpathSync(file);
+  accessSync(target, constants.W_OK); // Moving over a read-only file would succeed.
+  const copy = `${target}.${process.pid}.tmp`;
+  try {
+    writeFileSync(copy, json);
+    chmodSync(copy, statSync(target).mode);
+    renameSync(copy, target);
+  } finally {
+    rmSync(copy, { force: true });
+  }
 }
 
 function run([command, name, ...rest]) {
   const [value] = rest;
   if (command === "add" && name && value) return write(addPlant(read(), name, Number(value)));
   if (command === "water" && name) return write(waterPlant(read(), name, today()));
-  if (command === "note" && name && value !== undefined) return write(addNote(read(), name, rest.join(" "), today()));
+  if (command === "note" && name && rest.length) return write(addNote(read(), name, rest.join(" "), today()));
   if (command === "list") {
     for (const plant of read()) {
       const note = shownNote(plant, today());

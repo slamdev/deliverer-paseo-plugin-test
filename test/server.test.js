@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -113,6 +114,7 @@ test("a write that fails halfway is answered with 500 and leaves the plants", as
   assert.equal((await post(address, { plant: "Plant 1", text: "Look for pests" })).status, 500);
   assert.equal((await post(address, { plant: "Plant 1", text: "Look for pests" })).status, 500);
   assert.equal(plantsFile(), before);
+  assert.deepEqual(readdirSync(folder), ["plants.json"]);
 });
 
 test("a note request that is too large is refused with 413", async () => {
@@ -144,6 +146,18 @@ test("a note from another website's page is refused", async () => {
   assert.equal(plantsFile(), before);
   assert.equal((await post(address, note, { origin: address })).status, 303);
   assert.equal((await post(address, note)).status, 303);
+});
+
+test("a note is taken when the host is written in capitals", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const address = await serve("2026-05-01");
+  const { host, port } = new URL(address);
+  const headers = { host: host.toUpperCase(), origin: address };
+  const sent = request({ port, path: "/notes", method: "POST", headers });
+  sent.end("plant=Monstera&text=Hello");
+  const [answer] = await once(sent, "response");
+  answer.resume();
+  assert.equal(answer.statusCode, 303);
 });
 
 test("an empty note is refused on the web page, and the old one stays", async () => {

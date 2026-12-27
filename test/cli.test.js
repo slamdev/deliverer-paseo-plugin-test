@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, lstatSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -95,4 +95,30 @@ test("a note's text needs no quotes", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
   plantCare("2026-05-01", "note", "Monstera", "Do", "not", "water");
   assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Do not water)\n");
+});
+
+const plantsFile = () => path.join(folder, "plants.json");
+
+test("a changed plants file keeps its permissions", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  chmodSync(plantsFile(), 0o600);
+  plantCare("2026-05-01", "water", "Monstera");
+  assert.equal(statSync(plantsFile()).mode & 0o777, 0o600);
+});
+
+const asRoot = process.getuid?.() === 0 && "root may write a read-only file";
+
+test("a read-only plants file is not changed", { skip: asRoot }, () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  chmodSync(plantsFile(), 0o400);
+  assert.equal(plantCare("2026-05-01", "water", "Monstera").status, 1);
+  assert.equal(plantCare("2026-05-01", "due").stdout, "Monstera\n");
+});
+
+test("a plants file that is a link stays one, also before there are plants", () => {
+  symlinkSync(path.join(folder, "shared.json"), plantsFile());
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  assert.equal(lstatSync(plantsFile()).isSymbolicLink(), true);
+  assert.match(readFileSync(path.join(folder, "shared.json"), "utf8"), /Cactus/);
 });
