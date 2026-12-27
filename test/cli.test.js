@@ -56,8 +56,9 @@ test("watering an unknown plant is refused", () => {
 test("the list shows a note, until it is too old", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
   plantCare("2026-05-01", "note", "Monstera", "Look for pests");
-  assert.equal(plantCare("2026-05-10", "list").stdout, "2026-05-10  Monstera (Look for pests)\n");
-  assert.equal(plantCare("2026-05-30", "list").stdout, "2026-05-30  Monstera\n");
+  // The day it was written is the first of the 14.
+  assert.equal(plantCare("2026-05-14", "list").stdout, "2026-05-14  Monstera (Look for pests)\n");
+  assert.equal(plantCare("2026-05-15", "list").stdout, "2026-05-15  Monstera\n");
 });
 
 test("a note on an unknown plant is refused", () => {

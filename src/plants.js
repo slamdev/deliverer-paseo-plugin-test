@@ -40,5 +40,5 @@ export function addNote(plants, name, text, today) {
 export function shownNote({ note }, today) {
   if (!note) return "";
   const age = (Date.parse(today) - Date.parse(note.written)) / DAY_MS;
-  return age <= NOTE_DAYS ? note.text : "";
+  return age < NOTE_DAYS ? note.text : "";
 }
