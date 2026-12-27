@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { parseArgs } from "node:util";
 import { addPlant, duePlants, nextWatering, waterPlant } from "./plants.js";
 
-const USAGE = `plant-care add <name> <days>   add a plant and its interval
-plant-care water <name>        note that a plant was watered today
-plant-care list                show all plants and when each needs water next
-plant-care due                 show the plants that need water today`;
+const USAGE = `plant-care add <name> <days> [--room <room>]   add a plant, its interval and its room
+plant-care water <name>                        note that a plant was watered today
+plant-care list                                show all plants and when each needs water next
+plant-care due                                 show the plants that need water today`;
 
 const file = process.env.PLANT_CARE_FILE ?? "plants.json";
 const today = process.env.PLANT_CARE_TODAY ?? new Date().toISOString().slice(0, 10);
@@ -18,14 +19,37 @@ function write(plants) {
   writeFileSync(file, `${JSON.stringify(plants, null, 2)}\n`);
 }
 
-function run([command, name, days]) {
-  if (command === "add" && name && days) return write(addPlant(read(), name, Number(days)));
-  if (command === "water" && name) return write(waterPlant(read(), name, today));
+// Reads the words and options of a command that refuses what it does not expect.
+function readInput(args, words, options = {}) {
+  let input;
+  try {
+    input = parseArgs({ args, options, allowPositionals: true });
+  } catch {
+    throw new Error(USAGE);
+  }
+  if (input.positionals.length !== words || input.positionals.includes("") || input.values.room === "") {
+    throw new Error(USAGE);
+  }
+  return input;
+}
+
+function run([command, ...args]) {
+  if (command === "add") {
+    const { values, positionals } = readInput(args, 2, { room: { type: "string" } });
+    const [name, days] = positionals;
+    return write(addPlant(read(), name, Number(days), values.room));
+  }
+  if (command === "water" && args[0]) return write(waterPlant(read(), args[0], today));
   if (command === "list") {
-    for (const plant of read()) console.log(`${nextWatering(plant, today)}  ${plant.name}`);
+    readInput(args, 0);
+    for (const plant of read()) {
+      const room = plant.room ? ` (${plant.room})` : "";
+      console.log(`${nextWatering(plant, today)}  ${plant.name}${room}`);
+    }
     return;
   }
   if (command === "due") {
+    readInput(args, 0);
     for (const plant of duePlants(read(), today)) console.log(plant.name);
     return;
   }
