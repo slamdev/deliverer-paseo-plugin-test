@@ -11,6 +11,9 @@ node src/cli.js away 2026-07-01 2026-07-14   # the watering plan of a trip, from
 node src/cli.js back 2026-07-01 2026-07-14   # back home: record the waterings of that plan
 ```
 
+`back` works the plan out again from the plants as they are when it runs. So print the plan that you send after your
+last change to the plants, and run `back` before you change them again.
+
 The plants are kept in `plants.json` in the current folder, or in the file that `PLANT_CARE_FILE` names.
 
 `npm test` runs the tests.
