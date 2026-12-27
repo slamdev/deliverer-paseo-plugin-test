@@ -27,3 +27,7 @@ _Avoid_: Export, feed
 **Calendar entry**:
 What stands for one plant in the calendar. It repeats with the plant's interval; a single watering has no entry of its own.
 _Avoid_: Event, appointment, reminder
+
+**Plant calendar**:
+The calendar in the user's calendar app that holds the calendar entries and nothing else.
+_Avoid_: Separate calendar, watering calendar
