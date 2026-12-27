@@ -2,6 +2,8 @@
 
 A small command-line tool that says which houseplants need water today. It needs Node 24 and nothing else.
 
+It was written for houseplants, and works for a balcony too.
+
 ```sh
 node src/cli.js add Monstera 7     # water it every 7 days
 node src/cli.js water Monstera     # watered today
