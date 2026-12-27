@@ -57,6 +57,51 @@ test("watering an unknown plant is refused", () => {
   assert.equal(stderr, "There is no Ficus\n");
 });
 
+test("a plant moved to another room is listed there", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const { status, stdout, stderr } = plantCare("2026-05-01", "move", "Monstera", "Bedroom");
+  assert.deepEqual([status, stdout, stderr], [0, "", ""]);
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Bedroom)\n");
+});
+
+test("a move gives a first room and keeps interval, last watering and order", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-02", "move", "Monstera", "Living room");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera (Living room)\n2026-05-02  Cactus\n");
+});
+
+test("a move to the current room succeeds and changes nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const before = plantsFile();
+  const { status, stdout, stderr } = plantCare("2026-05-02", "move", "Monstera", "Kitchen");
+  assert.deepEqual([status, stdout, stderr], [0, "", ""]);
+  assert.equal(plantsFile(), before);
+});
+
+test("moving an unknown plant is refused and changes nothing", () => {
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  const before = plantsFile();
+  const { status, stderr } = plantCare("2026-05-01", "move", "Ficus", "Kitchen");
+  assert.equal(status, 1);
+  assert.equal(stderr, "There is no Ficus\n");
+  assert.equal(plantsFile(), before);
+});
+
+for (const [what, ...room] of [["without a room name"], ["with an empty room name", ""]]) {
+  for (const plant of ["Monstera", "Ficus"]) {
+    test(`move ${plant} ${what} gives the usage text and changes nothing`, () => {
+      plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+      const before = plantsFile();
+      const { status, stderr } = plantCare("2026-05-01", "move", plant, ...room);
+      assert.equal(status, 1);
+      assert.match(stderr, /^plant-care move <name> <room> /m);
+      assert.equal(plantsFile(), before);
+    });
+  }
+}
+
 test("the list shows the room of a plant that was added in one", () => {
   plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
   plantCare("2026-05-01", "add", "Cactus", "30");
