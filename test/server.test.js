@@ -63,3 +63,12 @@ test("a note that is left on the web page is shown there", async () => {
   assert.equal(answer.status, 200);
   assert.match(await answer.text(), /<em>Look for pests<\/em>/);
 });
+
+test("a note is shown on the web page as it was typed", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "note", "Monstera", "<img src=x onerror=alert(1)>");
+  const address = await serve("2026-05-01");
+  assert.match(await (await fetch(address)).text(), /<em>&lt;img src=x onerror=alert\(1\)&gt;<\/em>/);
+  const list = String(plantCare("2026-05-01", "list").stdout);
+  assert.equal(list, "2026-05-01  Monstera (<img src=x onerror=alert(1)>)\n");
+});
