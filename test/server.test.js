@@ -54,3 +54,12 @@ test("a plant's photo is on the web page", async () => {
   assert.equal(await (await fetch(`${address}/photos/Monstera.jpg`)).text(), "a photo");
   assert.equal((await fetch(`${address}/photos/Fern.jpg`)).status, 404);
 });
+
+test("a note that is left on the web page is shown there", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const address = await serve("2026-05-01");
+  const body = new URLSearchParams({ plant: "Monstera", text: "Look for pests" });
+  const answer = await fetch(`${address}/notes`, { method: "POST", body });
+  assert.equal(answer.status, 200);
+  assert.match(await answer.text(), /<em>Look for pests<\/em>/);
+});

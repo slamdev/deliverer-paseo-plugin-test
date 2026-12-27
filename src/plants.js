@@ -1,4 +1,6 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
+const NOTE_DAYS = 14;
+const NOTE_LENGTH = 200;
 
 export function addPlant(plants, name, interval) {
   if (plants.some((plant) => plant.name === name)) throw new Error(`${name} is there already`);
@@ -8,7 +10,7 @@ export function addPlant(plants, name, interval) {
 
 export function waterPlant(plants, name, today) {
   if (!plants.some((plant) => plant.name === name)) throw new Error(`There is no ${name}`);
-  return plants.map((plant) => (plant.name === name ? { ...plant, lastWatered: today } : plant));
+  return plants.map((plant) => (plant.name === name ? { name, interval: plant.interval, lastWatered: today } : plant));
 }
 
 export function nextWatering(plant, today) {
@@ -18,4 +20,16 @@ export function nextWatering(plant, today) {
 
 export function duePlants(plants, today) {
   return plants.filter((plant) => nextWatering(plant, today) <= today);
+}
+
+export function addNote(plants, name, text, today) {
+  if (!plants.some((plant) => plant.name === name)) throw new Error(`There is no ${name}`);
+  const note = { text: text.slice(0, NOTE_LENGTH), written: today };
+  return plants.map((plant) => (plant.name === name ? { ...plant, note } : plant));
+}
+
+export function shownNote({ note }, today) {
+  if (!note) return "";
+  const age = (Date.parse(today) - Date.parse(note.written)) / DAY_MS;
+  return age <= NOTE_DAYS ? note.text : "";
 }
