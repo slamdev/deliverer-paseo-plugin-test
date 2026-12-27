@@ -64,6 +64,20 @@ function plantsFile() {
   return readFileSync(path.join(folder, "plants.json"), "utf8");
 }
 
+function savePlants(plants) {
+  writeFileSync(path.join(folder, "plants.json"), JSON.stringify(plants));
+}
+
+// Runs a command that has to be refused: nothing on stdout, each of `usage` on stderr, and the plants file unchanged.
+function assertRefused(args, ...usage) {
+  const before = plantsFile();
+  const { status, stdout, stderr } = plantCare("2026-05-01", ...args);
+  assert.equal(status, 1);
+  assert.equal(stdout, "");
+  for (const pattern of usage) assert.match(stderr, pattern);
+  assert.equal(plantsFile(), before);
+}
+
 const refused = [
   ["an extra word", "add", "Ficus", "7", "Kitchen"],
   ["a missing interval", "add", "Ficus"],
@@ -78,12 +92,7 @@ const refused = [
 for (const [what, ...args] of refused) {
   test(`add refuses ${what} with the usage text`, () => {
     plantCare("2026-05-01", "add", "Monstera", "7");
-    const before = plantsFile();
-    const { status, stdout, stderr } = plantCare("2026-05-01", ...args);
-    assert.equal(status, 1);
-    assert.equal(stdout, "");
-    assert.match(stderr, /^plant-care add <name> <days> \[--room <room>\] /);
-    assert.equal(plantsFile(), before);
+    assertRefused(args, /^plant-care add <name> <days> \[--room <room>\] /);
   });
 }
 
@@ -107,7 +116,7 @@ test("watering keeps the room and still ignores extra words", () => {
 
 test("list, due and water work on a file saved without rooms", () => {
   const saved = [{ name: "Monstera", interval: 7, lastWatered: "2026-05-01" }];
-  writeFileSync(path.join(folder, "plants.json"), JSON.stringify(saved));
+  savePlants(saved);
   assert.equal(plantCare("2026-05-08", "list").stdout, "2026-05-08  Monstera\n");
   assert.equal(plantCare("2026-05-08", "due").stdout, "Monstera\n");
   assert.equal(plantCare("2026-05-08", "water", "Monstera").status, 0);
@@ -137,7 +146,7 @@ test("due shows only the names of the due plants of one room", () => {
 
 test("a room that no plant is in gives no output, also with a file saved without rooms", () => {
   const saved = [{ name: "Monstera", interval: 7, lastWatered: null }];
-  writeFileSync(path.join(folder, "plants.json"), JSON.stringify(saved));
+  savePlants(saved);
   for (const command of ["list", "due"]) {
     const { status, stdout, stderr } = plantCare("2026-05-08", command, "--room", "Kitchen");
     assert.deepEqual([status, stdout, stderr], [0, "", ""]);
@@ -155,13 +164,7 @@ const refusedFilter = [
 for (const [what, command, ...args] of refusedFilter) {
   test(`${command} refuses ${what} with the usage text`, () => {
     plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
-    const before = plantsFile();
-    const { status, stdout, stderr } = plantCare("2026-05-01", command, ...args);
-    assert.equal(status, 1);
-    assert.equal(stdout, "");
-    assert.match(stderr, /^plant-care add <name> <days> \[--room <room>\] /);
-    assert.match(stderr, /plant-care list \[--room <room>\] .*\nplant-care due \[--room <room>\] /);
-    assert.equal(plantsFile(), before);
+    assertRefused([command, ...args], /^plant-care add <name> <days> \[--room <room>\] /, /plant-care list \[--room <room>\] .*\nplant-care due \[--room <room>\] /);
   });
 }
 
@@ -182,7 +185,7 @@ test("move on an unknown plant is refused", () => {
 
 test("move gives a plant of a file saved without rooms its first one, and keeps its next watering", () => {
   const saved = [{ name: "Monstera", interval: 7, lastWatered: "2026-05-01" }];
-  writeFileSync(path.join(folder, "plants.json"), JSON.stringify(saved));
+  savePlants(saved);
   assert.equal(plantCare("2026-05-02", "move", "Monstera", "Kitchen").status, 0);
   assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera (Kitchen)\n");
 });
@@ -204,11 +207,6 @@ const refusedMoves = [
 for (const [what, ...args] of refusedMoves) {
   test(`move refuses ${what} with the usage text`, () => {
     plantCare("2026-05-01", "add", "Monstera", "7");
-    const before = plantsFile();
-    const { status, stdout, stderr } = plantCare("2026-05-01", ...args);
-    assert.equal(status, 1);
-    assert.equal(stdout, "");
-    assert.match(stderr, /^plant-care move <name> <room> /m);
-    assert.equal(plantsFile(), before);
+    assertRefused(args, /^plant-care move <name> <room> /m);
   });
 }

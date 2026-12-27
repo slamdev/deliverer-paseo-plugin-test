@@ -11,6 +11,7 @@ plant-care due [--room <room>]                 show the plants that need water t
 
 const file = process.env.PLANT_CARE_FILE ?? "plants.json";
 const today = process.env.PLANT_CARE_TODAY ?? new Date().toISOString().slice(0, 10);
+const ROOM_OPTION = { room: { type: "string" } };
 
 function read() {
   return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
@@ -34,19 +35,21 @@ function readInput(args, count, options) {
 }
 
 function run([command, ...args]) {
-  const [name] = args;
   if (command === "add") {
-    const { positionals, values } = readInput(args, 2, { room: { type: "string" } });
-    const [plant, days] = positionals;
-    return write(addPlant(read(), plant, Number(days), values.room));
+    const { positionals, values } = readInput(args, 2, ROOM_OPTION);
+    const [name, days] = positionals;
+    return write(addPlant(read(), name, Number(days), values.room));
   }
   if (command === "move") {
-    const [plant, room] = readInput(args, 2, {}).positionals;
-    return write(movePlant(read(), plant, room));
+    const [name, room] = readInput(args, 2, {}).positionals;
+    return write(movePlant(read(), name, room));
   }
-  if (command === "water" && name) return write(waterPlant(read(), name, today));
+  if (command === "water" && args[0]) {
+    const [name] = args;
+    return write(waterPlant(read(), name, today));
+  }
   if (command === "list") {
-    const { values } = readInput(args, 0, { room: { type: "string" } });
+    const { values } = readInput(args, 0, ROOM_OPTION);
     for (const plant of plantsInRoom(read(), values.room)) {
       const room = plant.room === undefined ? "" : ` (${plant.room})`;
       console.log(`${nextWatering(plant, today)}  ${plant.name}${room}`);
@@ -54,7 +57,7 @@ function run([command, ...args]) {
     return;
   }
   if (command === "due") {
-    const { values } = readInput(args, 0, { room: { type: "string" } });
+    const { values } = readInput(args, 0, ROOM_OPTION);
     for (const plant of plantsInRoom(duePlants(read(), today), values.room)) console.log(plant.name);
     return;
   }
