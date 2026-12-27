@@ -20,6 +20,12 @@ function write(plants) {
   writeFileSync(file, `${JSON.stringify(plants, null, 2)}\n`);
 }
 
+const ROOM_OPTION = { room: { type: "string" } };
+
+function checkRoom(room) {
+  if (room?.trim() === "") throw new Error(USAGE);
+}
+
 function readArgs(args, wordCount, options) {
   let parsed;
   try {
@@ -28,35 +34,38 @@ function readArgs(args, wordCount, options) {
     throw new Error(USAGE);
   }
   const { positionals, values } = parsed;
-  const emptyRoom = values.room !== undefined && values.room.trim() === "";
-  if (positionals.length !== wordCount || positionals.includes("") || emptyRoom) throw new Error(USAGE);
+  if (positionals.length !== wordCount || positionals.includes("")) throw new Error(USAGE);
+  checkRoom(values.room);
   return { words: positionals, ...values };
+}
+
+function plantsAsked(args) {
+  const { room } = readArgs(args, 0, ROOM_OPTION);
+  return plantsInRoom(read(), room);
 }
 
 function run([command, ...args]) {
   const [name] = args;
   if (command === "add") {
-    const { words, room } = readArgs(args, 2, { room: { type: "string" } });
+    const { words, room } = readArgs(args, 2, ROOM_OPTION);
     const [plantName, days] = words;
     return write(addPlant(read(), plantName, Number(days), room));
   }
   if (command === "move") {
     const [plantName, room] = readArgs(args, 2, {}).words;
-    if (room.trim() === "") throw new Error(USAGE);
+    checkRoom(room);
     return write(movePlant(read(), plantName, room));
   }
   if (command === "water" && name) return write(waterPlant(read(), name, today));
   if (command === "list") {
-    const { room } = readArgs(args, 0, { room: { type: "string" } });
-    for (const plant of plantsInRoom(read(), room)) {
-      const room = plant.room === undefined ? "" : ` (${plant.room})`;
-      console.log(`${nextWatering(plant, today)}  ${plant.name}${room}`);
+    for (const plant of plantsAsked(args)) {
+      const roomSuffix = plant.room === undefined ? "" : ` (${plant.room})`;
+      console.log(`${nextWatering(plant, today)}  ${plant.name}${roomSuffix}`);
     }
     return;
   }
   if (command === "due") {
-    const { room } = readArgs(args, 0, { room: { type: "string" } });
-    for (const plant of duePlants(plantsInRoom(read(), room), today)) console.log(plant.name);
+    for (const plant of duePlants(plantsAsked(args), today)) console.log(plant.name);
     return;
   }
   throw new Error(USAGE);
