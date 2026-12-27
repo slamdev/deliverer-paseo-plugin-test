@@ -119,3 +119,60 @@ test("add refuses input it does not expect and changes nothing", () => {
 test("a plant name of only spaces is allowed", () => {
   assert.equal(plantCare("2026-05-01", "add", "  ", "7").status, 0);
 });
+
+test("move puts a plant in another room and prints nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "water", "Monstera");
+  const moved = plantCare("2026-05-02", "move", "Monstera", "Living room");
+  assert.equal(moved.status, 0);
+  assert.equal(moved.stdout, "");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera (Living room)\n2026-05-02  Cactus\n");
+});
+
+test("move gives a plant its first room, and the same room again changes nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  assert.equal(plantCare("2026-05-01", "move", "Monstera", " Hall ").status, 0);
+  const again = plantCare("2026-05-01", "move", "Monstera", " Hall ");
+  assert.equal(again.status, 0);
+  assert.equal(again.stdout, "");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera ( Hall )\n");
+});
+
+test("move reads names that start with - after --", () => {
+  plantCare("2026-05-01", "add", "--", "-Fern", "3");
+  assert.equal(plantCare("2026-05-01", "move", "--", "-Fern", "-Attic").status, 0);
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  -Fern (-Attic)\n");
+});
+
+test("moving an unknown plant is refused", () => {
+  const { status, stdout, stderr } = plantCare("2026-05-01", "move", "Ficus", "Hall");
+  assert.equal(status, 1);
+  assert.equal(stdout, "");
+  assert.equal(stderr, "There is no Ficus\n");
+});
+
+test("move refuses input it does not expect and changes nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const file = path.join(folder, "plants.json");
+  const before = readFileSync(file, "utf8");
+  const refused = [
+    [],
+    ["Monstera"],
+    ["Ficus"],
+    ["Monstera", "Living", "room"],
+    ["", "Hall"],
+    ["Monstera", ""],
+    ["Monstera", "   "],
+    ["Monstera", "Hall", "--shade"],
+    ["Monstera", "Hall", "--room", "Bath"],
+    ["Monstera", "--room=Bath"],
+  ];
+  for (const args of refused) {
+    const { status, stdout, stderr } = plantCare("2026-05-01", "move", ...args);
+    assert.equal(status, 1, `${args}`);
+    assert.equal(stdout, "", `${args}`);
+    assert.match(stderr, /^plant-care add <name> <days> .*\n(.*\n)*plant-care move <name> <room> /, `${args}`);
+    assert.equal(readFileSync(file, "utf8"), before, `${args}`);
+  }
+});
