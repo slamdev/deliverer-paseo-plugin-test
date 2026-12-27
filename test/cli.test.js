@@ -237,3 +237,9 @@ test("a plant whose name starts with - can be moved", () => {
   assert.equal(plantCare("2026-05-01", "move", "--", "-Fern", "Kitchen").status, 0);
   assert.equal(saved()[0].room, "Kitchen");
 });
+
+test("a plant can be moved to a room whose name starts with -", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  assert.equal(plantCare("2026-05-01", "move", "--", "Monstera", "-x").status, 0);
+  assert.equal(saved()[0].room, "-x");
+});

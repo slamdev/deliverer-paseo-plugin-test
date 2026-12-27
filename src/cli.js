@@ -20,13 +20,32 @@ function write(plants) {
   writeFileSync(file, `${JSON.stringify(plants, null, 2)}\n`);
 }
 
-// The words each command takes after its own name, and the options.
+function readRoom(room) {
+  return room === undefined ? read() : plantsInRoom(read(), room);
+}
+
+function list(room) {
+  for (const plant of readRoom(room)) {
+    const inRoom = plant.room === undefined ? "" : ` (${plant.room})`;
+    console.log(`${nextWatering(plant, today)}  ${plant.name}${inRoom}`);
+  }
+}
+
+function due(room) {
+  for (const plant of duePlants(readRoom(room), today)) console.log(plant.name);
+}
+
+// What each command takes after its own name, words and options, and what it does with them.
 const COMMANDS = {
-  add: { words: 2, options: ["room"] },
-  water: { words: 1, options: [] },
-  move: { words: 2, options: [] },
-  list: { words: 0, options: ["room"] },
-  due: { words: 0, options: ["room"] },
+  add: {
+    words: ["name", "days"],
+    options: ["room"],
+    run: ([name, days], room) => write(addPlant(read(), name, Number(days), room)),
+  },
+  water: { words: ["name"], options: [], run: ([name]) => write(waterPlant(read(), name, today)) },
+  move: { words: ["name", "room"], options: [], run: ([name, room]) => write(movePlant(read(), name, room)) },
+  list: { words: [], options: ["room"], run: (_, room) => list(room) },
+  due: { words: [], options: ["room"], run: (_, room) => due(room) },
 };
 
 // Returns the checked arguments, or throws the usage text.
@@ -40,35 +59,22 @@ function readArguments(args) {
     throw new Error(USAGE);
   }
   const [command, ...words] = parsed.positionals;
-  const takes = Object.hasOwn(COMMANDS, command) ? COMMANDS[command] : undefined;
+  const spec = Object.hasOwn(COMMANDS, command) ? COMMANDS[command] : undefined;
   const { room: rooms = [] } = parsed.values;
-  const namedRooms = command === "move" ? [...rooms, ...words.slice(1)] : rooms;
-  const expected =
-    takes &&
-    words.length === takes.words &&
+  const isValid =
+    spec &&
+    words.length === spec.words.length &&
     words.every((word) => word !== "") &&
-    Object.keys(parsed.values).every((option) => takes.options.includes(option)) &&
+    Object.keys(parsed.values).every((option) => spec.options.includes(option)) &&
     rooms.length <= 1 &&
-    namedRooms.every((room) => room.trim() !== "");
-  if (!expected) throw new Error(USAGE);
-  return { command, words, room: rooms[0] };
+    [...rooms, ...words.filter((_, i) => spec.words[i] === "room")].every((room) => room.trim() !== "");
+  if (!isValid) throw new Error(USAGE);
+  return { spec, words, room: rooms[0] };
 }
 
 function run(args) {
-  const { command, words, room } = readArguments(args);
-  const [name, days] = words;
-  if (command === "add") return write(addPlant(read(), name, Number(days), room));
-  if (command === "water") return write(waterPlant(read(), name, today));
-  if (command === "move") return write(movePlant(read(), name, words[1]));
-  const plants = room === undefined ? read() : plantsInRoom(read(), room);
-  if (command === "list") {
-    for (const plant of plants) {
-      const inRoom = plant.room === undefined ? "" : ` (${plant.room})`;
-      console.log(`${nextWatering(plant, today)}  ${plant.name}${inRoom}`);
-    }
-    return;
-  }
-  for (const plant of duePlants(plants, today)) console.log(plant.name);
+  const { spec, words, room } = readArguments(args);
+  spec.run(words, room);
 }
 
 try {
