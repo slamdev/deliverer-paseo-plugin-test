@@ -101,3 +101,34 @@ test("a plan without both dates shows the usage text", () => {
     assert.match(stderr, /plant-care away <from> <to>/);
   }
 });
+
+test("coming back records the last watering of each plant of the trip", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "add", "Basil", "2");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-01", "water", "Cactus");
+  const { status, stdout } = plantCare("2026-05-20", "back", "2026-05-06", "2026-05-20");
+  assert.equal(status, 0);
+  assert.equal(stdout, "");
+  // Monstera was last watered on 05-15, Basil on 05-20, and Cactus not during the trip.
+  assert.equal(plantCare("2026-05-20", "list").stdout, "2026-05-22  Monstera\n2026-05-22  Basil\n2026-05-31  Cactus\n");
+  assert.equal(plantCare("2026-05-21", "due").stdout, "");
+  assert.equal(plantCare("2026-05-22", "due").stdout, "Monstera\nBasil\n");
+});
+
+test("coming back keeps a watering that was recorded after the neighbour's", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-20", "water", "Monstera");
+  plantCare("2026-05-21", "back", "2026-05-06", "2026-05-20");
+  assert.equal(plantCare("2026-05-21", "list").stdout, "2026-05-27  Monstera\n");
+});
+
+test("coming back without both dates shows the usage text", () => {
+  for (const dates of [[], ["2026-05-02"]]) {
+    const { status, stdout, stderr } = plantCare("2026-05-01", "back", ...dates);
+    assert.equal(status, 1);
+    assert.equal(stdout, "");
+    assert.match(stderr, /plant-care back <from> <to>/);
+  }
+});
