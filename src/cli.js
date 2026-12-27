@@ -20,16 +20,22 @@ function write(plants) {
   writeFileSync(file, `${JSON.stringify(plants, null, 2)}\n`);
 }
 
-function isDate(text = "") {
+function isDate(text) {
   const time = Date.parse(text);
   // Date.parse reads 30 February as a day in March, so the day has to come out as it went in.
   return /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(time) && new Date(time).toISOString().startsWith(text);
 }
 
+function checkTrip(from, to) {
+  for (const date of [from, to]) {
+    if (!isDate(date)) throw new Error(`${date} is not a date in the form YYYY-MM-DD`);
+  }
+}
+
 function run([command, ...args]) {
   const [name, days] = args;
   const [from, to] = args;
-  const isTrip = isDate(from) && isDate(to);
+  const isTrip = from && to;
   if (command === "add" && name && days) return write(addPlant(read(), name, Number(days)));
   if (command === "water" && name) return write(waterPlant(read(), name, today));
   if (command === "list") {
@@ -41,12 +47,16 @@ function run([command, ...args]) {
     return;
   }
   if (command === "away" && isTrip) {
+    checkTrip(from, to);
     const plan = wateringPlan(read(), from, to);
     for (const { date, name } of plan) console.log(`${date}  ${name}`);
     if (plan.length === 0) console.log("Nothing to water");
     return;
   }
-  if (command === "back" && isTrip) return write(recordPlan(read(), from, to < today ? to : today));
+  if (command === "back" && isTrip) {
+    checkTrip(from, to);
+    return write(recordPlan(read(), from, to < today ? to : today));
+  }
   throw new Error(USAGE);
 }
 

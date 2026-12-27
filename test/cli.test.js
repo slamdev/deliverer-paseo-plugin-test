@@ -105,14 +105,25 @@ test("a plan without both dates shows the usage text", () => {
   }
 });
 
-test("a date that is not YYYY-MM-DD shows the usage text", () => {
+test("a date that can't be read is named, by both commands, and nothing is saved", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
-  for (const dates of [["2026-05-02", "June"], ["2.5.2026", "2026-05-20"], ["2026-05-02", "2026-13-01"], ["2026-02-30", "2026-03-10"], ["2026-04-01", "2026-04-31"]]) {
-    const { status, stdout, stderr } = plantCare("2026-05-01", "away", ...dates);
-    assert.equal(status, 1);
-    assert.equal(stdout, "");
-    assert.match(stderr, /^plant-care away <from> <to> /m);
+  const before = readFileSync(path.join(folder, "plants.json"), "utf8");
+  const trips = [
+    [["June", "2026-05-20"], "June"],
+    [["2.5.2026", "2026-05-20"], "2.5.2026"],
+    [["2026-05-02", "2026-13-01"], "2026-13-01"],
+    [["2026-02-30", "2026-03-10"], "2026-02-30"],
+    [["2026-04-01", "2026-04-31"], "2026-04-31"],
+  ];
+  for (const command of ["away", "back"]) {
+    for (const [dates, wrong] of trips) {
+      const { status, stdout, stderr } = plantCare("2026-05-23", command, ...dates);
+      assert.equal(status, 1);
+      assert.equal(stdout, "");
+      assert.equal(stderr, `${wrong} is not a date in the form YYYY-MM-DD\n`);
+    }
   }
+  assert.equal(readFileSync(path.join(folder, "plants.json"), "utf8"), before);
 });
 
 test("after a trip, each plant's last watering is the last one of the plan", () => {
@@ -149,15 +160,4 @@ test("recording a trip without both dates shows the usage text", () => {
     assert.equal(status, 1);
     assert.match(stderr, /^plant-care back <from> <to> /m);
   }
-});
-
-test("recording a trip with an unreadable date shows the usage text and records nothing", () => {
-  plantCare("2026-05-01", "add", "Monstera", "7");
-  const before = readFileSync(path.join(folder, "plants.json"), "utf8");
-  for (const dates of [["June", "2026-05-20"], ["2026-02-30", "2026-03-10"], ["2026-04-01", "2026-04-31"]]) {
-    const { status, stderr } = plantCare("2026-05-23", "back", ...dates);
-    assert.equal(status, 1);
-    assert.match(stderr, /^plant-care back <from> <to> /m);
-  }
-  assert.equal(readFileSync(path.join(folder, "plants.json"), "utf8"), before);
 });
