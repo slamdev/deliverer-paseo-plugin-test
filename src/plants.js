@@ -29,6 +29,6 @@ export function duePlants(plants, today) {
 }
 
 // Without a room, every plant.
-export function inRoom(plants, room) {
+export function plantsInRoom(plants, room) {
   return room === undefined ? plants : plants.filter((plant) => plant.room === room);
 }

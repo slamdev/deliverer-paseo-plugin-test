@@ -110,6 +110,18 @@ test("--room is refused by the commands that do not take it", () => {
   assertUsageRefusal("water", "--room");
 });
 
+test("a word of the form --room=… is refused with the usage text in every command, wherever it stands", () => {
+  plantCare("2026-05-01", "add", "Fern", "3");
+  assertUsageRefusal("add", "--room=Kitchen", "3");
+  assertUsageRefusal("add", "Cactus", "--room=Kitchen");
+  assertUsageRefusal("add", "Cactus", "5", "--room", "--room=Hall");
+  assertUsageRefusal("add", "Cactus", "5", "--room=");
+  assertUsageRefusal("water", "--room=Kitchen");
+  assertUsageRefusal("move", "Fern", "--room=Kitchen");
+  assertUsageRefusal("move", "--room=Kitchen", "Hall");
+  for (const command of ["list", "due"]) assertUsageRefusal(command, "--room", "--room=Hall");
+});
+
 test("the words are checked before anything else", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
   assertUsageRefusal("add", "Monstera", "0", "extra");
@@ -142,12 +154,17 @@ test("watering keeps the room, and due names only the plants, in a room or not",
   assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-08  Monstera (Kitchen)\n2026-05-01  Cactus\n");
 });
 
+const PLANTS_FROM_BEFORE_ROOMS = [
+  { name: "Monstera", interval: 7, lastWatered: "2026-04-28" },
+  { name: "Cactus", interval: 30, lastWatered: null },
+];
+
+function savePlantsFromBeforeRooms() {
+  writeFileSync(path.join(folder, "plants.json"), JSON.stringify(PLANTS_FROM_BEFORE_ROOMS, null, 2));
+}
+
 test("plants saved before rooms existed are listed, due and watered as before", () => {
-  const saved = [
-    { name: "Monstera", interval: 7, lastWatered: "2026-04-28" },
-    { name: "Cactus", interval: 30, lastWatered: null },
-  ];
-  writeFileSync(path.join(folder, "plants.json"), JSON.stringify(saved, null, 2));
+  savePlantsFromBeforeRooms();
   assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-05  Monstera\n2026-05-01  Cactus\n");
   assert.equal(plantCare("2026-05-01", "due").stdout, "Cactus\n");
   assert.equal(plantCare("2026-05-01", "water", "Cactus").status, 0);
@@ -198,11 +215,7 @@ test("a move with a missing, extra or blank word, or with --room, is refused wit
 });
 
 test("a plant saved before rooms existed can be moved into one", () => {
-  const saved = [
-    { name: "Monstera", interval: 7, lastWatered: "2026-04-28" },
-    { name: "Cactus", interval: 30, lastWatered: null },
-  ];
-  writeFileSync(path.join(folder, "plants.json"), JSON.stringify(saved, null, 2));
+  savePlantsFromBeforeRooms();
   assert.equal(plantCare("2026-05-01", "move", "Monstera", "Kitchen").status, 0);
   assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-05  Monstera (Kitchen)\n2026-05-01  Cactus\n");
 });
@@ -256,8 +269,7 @@ test("a filter with a bad room or leftover words is refused with the usage text"
 });
 
 test("both room filters print nothing for plants saved before rooms existed", () => {
-  const saved = [{ name: "Monstera", interval: 7, lastWatered: null }];
-  writeFileSync(path.join(folder, "plants.json"), JSON.stringify(saved, null, 2));
+  savePlantsFromBeforeRooms();
   for (const command of ["list", "due"]) {
     const { status, stdout, stderr } = plantCare("2026-05-01", command, "--room", "Kitchen");
     assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: "", stderr: "" }, command);
