@@ -20,6 +20,19 @@ function write(plants) {
   writeFileSync(file, `${JSON.stringify(plants, null, 2)}\n`);
 }
 
+function exportCalendar(name) {
+  if (!/\.ics$/i.test(name)) throw new Error("The file name must end in .ics");
+  const plants = read();
+  if (plants.length === 0) throw new Error("There are no plants");
+  try {
+    writeFileSync(name, calendarFile(plants, today));
+  } catch (error) {
+    const reason = error.code === "ENOENT" ? "the folder does not exist" : error.message;
+    throw new Error(`Cannot write ${name}: ${reason}`);
+  }
+  console.log(`Wrote ${plants.length} ${plants.length === 1 ? "plant" : "plants"} to ${name}`);
+}
+
 function run([command, name, days]) {
   if (command === "add" && name && days) return write(addPlant(read(), name, Number(days)));
   if (command === "water" && name) return write(waterPlant(read(), name, today));
@@ -31,12 +44,7 @@ function run([command, name, days]) {
     for (const plant of duePlants(read(), today)) console.log(plant.name);
     return;
   }
-  if (command === "export" && name !== undefined && days === undefined) {
-    const plants = read();
-    writeFileSync(name, calendarFile(plants, today));
-    console.log(`Wrote ${plants.length} ${plants.length === 1 ? "plant" : "plants"} to ${name}`);
-    return;
-  }
+  if (command === "export" && name !== undefined && days === undefined) return exportCalendar(name);
   throw new Error(USAGE);
 }
 
