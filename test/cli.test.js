@@ -108,7 +108,7 @@ test("each plant has an entry that starts on the date the list shows, in the ord
   );
 });
 
-test("the calendar names plant-care, has no method and ends every line in CRLF", () => {
+test("the calendar file names plant-care, has no method and ends every line in CRLF", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
   plantCare("2026-05-01", "export", "plants.ics");
   const text = read("plants.ics");
@@ -162,14 +162,14 @@ test("export without a file or with more than one word shows all commands and wr
   assert.deepEqual(readdirSync(folder), ["plants.json"]);
 });
 
-function summaries(...names) {
+function addAndExportSummaries(...names) {
   for (const name of names) plantCare("2026-05-01", "add", name, "7");
   plantCare("2026-05-01", "export", "plants.ics");
   return entries(read("plants.ics")).map((entry) => property(entry, "SUMMARY"));
 }
 
 test("a title escapes backslash, semicolon, comma and line break, but no colon", () => {
-  assert.deepEqual(summaries("a,b;c\\d: e", "one\ntwo", "three\r\nfour", "five\rsix"), [
+  assert.deepEqual(addAndExportSummaries("a,b;c\\d: e", "one\ntwo", "three\r\nfour", "five\rsix"), [
     "Water a\\,b\\;c\\\\d: e",
     "Water one\\ntwo",
     "Water three\\nfour",
@@ -179,12 +179,12 @@ test("a title escapes backslash, semicolon, comma and line break, but no colon",
 
 test("a title keeps a tab and leaves out other control characters", () => {
   // A NUL cannot be typed as an argument, so these are the other ends of the forbidden ranges.
-  assert.deepEqual(summaries("a\tb\u0001c\u000bd\u001fe\u007ff"), ["Water a\tbcdef"]);
+  assert.deepEqual(addAndExportSummaries("a\tb\u0001c\u000bd\u001fe\u007ff"), ["Water a\tbcdef"]);
 });
 
 test("long lines are folded at 75 octets without splitting a character", () => {
   const name = `Zimmerpflanze Äöü ${"é".repeat(60)} ${"🌿".repeat(40)}`;
-  assert.deepEqual(summaries(name), [`Water ${name}`]);
+  assert.deepEqual(addAndExportSummaries(name), [`Water ${name}`]);
   const bytes = readFileSync(path.join(folder, "plants.ics"));
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let start = 0;

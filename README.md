@@ -17,6 +17,9 @@ The plants are kept in `plants.json` in the current folder, or in the file that 
 `export` writes a calendar file, with one calendar entry for each plant that repeats with the plant's interval. Import it
 into a plant calendar: a calendar in Google Calendar or Apple Calendar that holds these entries and nothing else.
 
+> **Warning:** never use a calendar that holds anything else as the plant calendar. Deleting a calendar deletes
+> everything in it.
+
 ### Google Calendar
 
 Do all of this on a computer. The plant calendar then shows in the Google Calendar app on your phone too.
@@ -63,9 +66,6 @@ Each later import:
 On the iPhone alone, Apple mentions that you can
 [import a calendar file from Mail](https://support.apple.com/guide/iphone/set-up-mail-contacts-and-calendar-accounts-ipha0d932e96/ios),
 but does not document whether you can choose the calendar.
-
-> **Warning:** never use a calendar that holds anything else as the plant calendar. Deleting a calendar deletes
-> everything in it.
 
 ### Check the repeating entries
 
