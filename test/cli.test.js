@@ -114,3 +114,24 @@ test("a longer note is cut at 200 characters without a message", () => {
   assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: "", stderr: "" });
   assert.equal(plantCare("2026-05-01", "list").stdout, `2026-05-01  Fern (${"a".repeat(200)})\n`);
 });
+
+test("characters in a note that change the direction of text become spaces", () => {
+  plantCare("2026-05-01", "add", "Fern", "7");
+  plantCare("2026-05-01", "note", "Fern", "\u202ea\u202ab\u202bc\u202cd\u202de\u2066f\u2067g\u2068h\u2069i");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Fern ( a b c d e f g h i)\n");
+});
+
+test("a note of nothing but invisible characters is refused and the old one stays", () => {
+  plantCare("2026-05-01", "add", "Fern", "7");
+  plantCare("2026-05-01", "note", "Fern", "Look for pests");
+  const { status, stderr } = plantCare("2026-05-01", "note", "Fern", "\u200b \u200d\u2060");
+  assert.equal(status, 1);
+  assert.equal(stderr, "A note needs a text\n");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Fern (Look for pests)\n");
+});
+
+test("an emoji that is joined with an invisible character is kept whole", () => {
+  plantCare("2026-05-01", "add", "Fern", "7");
+  plantCare("2026-05-01", "note", "Fern", "Ask 👩\u200d🌾");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Fern (Ask 👩\u200d🌾)\n");
+});

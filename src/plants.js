@@ -27,11 +27,12 @@ export function duePlants(plants, today) {
 
 export function addNote(plants, name, text, today) {
   if (!plants.some((plant) => plant.name === name)) throw new Refused(`There is no ${name}`);
-  // Control characters could steer the terminal of whoever runs list.
+  // Control characters could steer the terminal of whoever runs list, and these others turn the text around.
   // Spread into code points, so that no character is cut in half.
-  const characters = [...(text ?? "").replace(/\p{Cc}/gu, " ")];
+  const characters = [...(text ?? "").replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, " ")];
   const note = { text: characters.slice(0, NOTE_LENGTH).join(""), written: today };
-  if (!note.text.trim()) throw new Refused("A note needs a text");
+  // Format characters are invisible, so they alone are no text.
+  if (!note.text.replace(/\p{Cf}/gu, "").trim()) throw new Refused("A note needs a text");
   return plants.map((plant) => (plant.name === name ? { ...plant, note } : plant));
 }
 
