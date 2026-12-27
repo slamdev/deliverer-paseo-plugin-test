@@ -29,8 +29,11 @@ const envOn = (today) => ({
 
 const plantCare = (today, ...args) => spawnSync(process.execPath, [cli, ...args], { env: envOn(today) });
 
-async function serve(today) {
-  server = spawn(process.execPath, [cli, "serve", "0"], { env: envOn(today) });
+async function serve(today, { fileSizeLimit } = {}) {
+  const command = [process.execPath, cli, "serve", "0"];
+  // A file size limit of 0 makes every write of the server fail, also when the tests run as root.
+  if (fileSizeLimit === 0) command.unshift("sh", "-c", `ulimit -f 0; exec "$@"`, "sh");
+  server = spawn(command[0], command.slice(1), { env: envOn(today) });
   const [line] = await once(server.stdout, "data");
   return String(line).trim();
 }
@@ -71,4 +74,23 @@ test("a note is shown on the web page as it was typed", async () => {
   assert.match(await (await fetch(address)).text(), /<em>&lt;img src=x onerror=alert\(1\)&gt;<\/em>/);
   const list = String(plantCare("2026-05-01", "list").stdout);
   assert.equal(list, "2026-05-01  Monstera (<img src=x onerror=alert(1)>)\n");
+});
+
+const post = (address, fields, options = {}) =>
+  fetch(`${address}/notes`, { method: "POST", body: new URLSearchParams(fields), ...options });
+
+test("a note on an unknown plant or without a text is refused, and the server goes on", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const address = await serve("2026-05-01");
+  assert.equal((await post(address, { plant: "Ficus", text: "Look for pests" })).status, 400);
+  assert.equal((await post(address, { plant: "Monstera" })).status, 400);
+  assert.equal((await post(address, { text: "Look for pests" })).status, 400);
+  assert.equal((await fetch(address)).status, 200);
+});
+
+test("a note that cannot be written gets an error answer, and the server goes on", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const address = await serve("2026-05-01", { fileSizeLimit: 0 });
+  assert.equal((await post(address, { plant: "Monstera", text: "Look for pests" })).status, 500);
+  assert.equal((await fetch(`${address}/nothing`)).status, 404);
 });

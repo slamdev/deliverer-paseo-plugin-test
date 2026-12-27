@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
-import { addNote, nextWatering, shownNote } from "./plants.js";
+import { addNote, nextWatering, Refused, shownNote } from "./plants.js";
 
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escapeHtml = (text) => text.replace(/[&<>"']/g, (character) => ENTITIES[character]);
@@ -26,13 +26,21 @@ ${plants.map((plant) => row(plant, today)).join("\n")}
 </ul>
 `;
 
+function fail(response, error) {
+  response.writeHead(error instanceof Refused ? 400 : 500).end(`${error.message}\n`);
+}
+
 function saveNote({ read, write, today }, request, response) {
   let body = "";
   request.on("data", (chunk) => (body += chunk));
   request.on("end", () => {
-    const form = new URLSearchParams(body);
-    write(addNote(read(), form.get("plant"), form.get("text"), today()));
-    response.writeHead(303, { location: "/" }).end();
+    try {
+      const form = new URLSearchParams(body);
+      write(addNote(read(), form.get("plant"), form.get("text"), today()));
+      response.writeHead(303, { location: "/" }).end();
+    } catch (error) {
+      fail(response, error);
+    }
   });
 }
 
@@ -55,7 +63,7 @@ export function serve(plantCare) {
     try {
       answer(plantCare, request, response);
     } catch (error) {
-      response.writeHead(500).end(`${error.message}\n`);
+      fail(response, error);
     }
   });
 }
