@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { addPlant, duePlants, movePlant, nextWatering, waterPlant } from "./plants.js";
+import { addPlant, duePlants, movePlant, nextWatering, plantsInRoom, waterPlant } from "./plants.js";
 
 const USAGE = `plant-care add <name> <days> [--room <room>]   add a plant, its interval and its room
 plant-care water <name>                        note that a plant was watered today
 plant-care move <name> <room>                  note that a plant now stands in a room
-plant-care list                                show all plants and when each needs water next
-plant-care due                                 show the plants that need water today`;
+plant-care list [--room <room>]                show all plants, or one room's, and when each needs water next
+plant-care due [--room <room>]                 show the plants that need water today, or one room's`;
 
 const file = process.env.PLANT_CARE_FILE ?? "plants.json";
 const today = process.env.PLANT_CARE_TODAY ?? new Date().toISOString().slice(0, 10);
@@ -25,8 +25,8 @@ const COMMANDS = {
   add: { words: 2, options: ["room"] },
   water: { words: 1, options: [] },
   move: { words: 2, options: [] },
-  list: { words: 0, options: [] },
-  due: { words: 0, options: [] },
+  list: { words: 0, options: ["room"] },
+  due: { words: 0, options: ["room"] },
 };
 
 // Returns the checked arguments, or throws the usage text.
@@ -60,14 +60,15 @@ function run(args) {
   if (command === "add") return write(addPlant(read(), name, Number(days), room));
   if (command === "water") return write(waterPlant(read(), name, today));
   if (command === "move") return write(movePlant(read(), name, words[1]));
+  const plants = room === undefined ? read() : plantsInRoom(read(), room);
   if (command === "list") {
-    for (const plant of read()) {
+    for (const plant of plants) {
       const inRoom = plant.room === undefined ? "" : ` (${plant.room})`;
       console.log(`${nextWatering(plant, today)}  ${plant.name}${inRoom}`);
     }
     return;
   }
-  for (const plant of duePlants(read(), today)) console.log(plant.name);
+  for (const plant of duePlants(plants, today)) console.log(plant.name);
 }
 
 try {
