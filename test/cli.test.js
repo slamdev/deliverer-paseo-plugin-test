@@ -93,12 +93,14 @@ test("the plan leaves the plants as they were", () => {
   assert.equal(plantCare("2026-05-01", "list").stdout, before);
 });
 
-test("a plan without both dates shows the usage text", () => {
-  for (const dates of [[], ["2026-05-02"]]) {
-    const { status, stdout, stderr } = plantCare("2026-05-01", "away", ...dates);
-    assert.equal(status, 1);
-    assert.equal(stdout, "");
-    assert.match(stderr, /plant-care away <from> <to>/);
+test("away and back without both dates show the usage text", () => {
+  for (const command of ["away", "back"]) {
+    for (const dates of [[], ["2026-05-02"]]) {
+      const { status, stdout, stderr } = plantCare("2026-05-01", command, ...dates);
+      assert.equal(status, 1);
+      assert.equal(stdout, "");
+      assert.match(stderr, new RegExp(`plant-care ${command} <from> <to>`));
+    }
   }
 });
 
@@ -122,15 +124,6 @@ test("coming back keeps a watering that was recorded after the neighbour's", () 
   plantCare("2026-05-20", "water", "Monstera");
   plantCare("2026-05-21", "back", "2026-05-06", "2026-05-20");
   assert.equal(plantCare("2026-05-21", "list").stdout, "2026-05-27  Monstera\n");
-});
-
-test("coming back without both dates shows the usage text", () => {
-  for (const dates of [[], ["2026-05-02"]]) {
-    const { status, stdout, stderr } = plantCare("2026-05-01", "back", ...dates);
-    assert.equal(status, 1);
-    assert.equal(stdout, "");
-    assert.match(stderr, /plant-care back <from> <to>/);
-  }
 });
 
 test("a date that is not a calendar day is refused and records nothing", () => {
