@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -51,4 +51,99 @@ test("watering an unknown plant is refused", () => {
   const { status, stderr } = plantCare("2026-05-01", "water", "Ficus");
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
+});
+
+const saved = () => JSON.parse(readFileSync(path.join(folder, "plants.json"), "utf8"));
+
+test("a plant added with a room is saved with it, however --room is written", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Living room");
+  plantCare("2026-05-01", "add", "--room= Kitchen ", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Fern", "3");
+  assert.deepEqual(saved(), [
+    { name: "Monstera", interval: 7, lastWatered: null, room: "Living room" },
+    { name: "Cactus", interval: 30, lastWatered: null, room: " Kitchen " },
+    { name: "Fern", interval: 3, lastWatered: null },
+  ]);
+});
+
+test("the list shows a room in brackets and due only names, also after watering", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Living room");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  assert.equal(plantCare("2026-05-02", "due").stdout, "Monstera\nCactus\n");
+  plantCare("2026-05-01", "water", "Monstera");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera (Living room)\n2026-05-02  Cactus\n");
+});
+
+test("adding a name that exists is refused and keeps its room, also with --room", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const { status, stderr } = plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Hall");
+  assert.equal(status, 1);
+  assert.equal(stderr, "Monstera is there already\n");
+  assert.equal(saved()[0].room, "Kitchen");
+});
+
+test("add, water, list and due work on plants saved before rooms existed", () => {
+  writeFileSync(path.join(folder, "plants.json"), '[{ "name": "Monstera", "interval": 7, "lastWatered": "2026-04-01" }]');
+  assert.equal(plantCare("2026-05-01", "due").stdout, "Monstera\n");
+  assert.equal(plantCare("2026-05-01", "water", "Monstera").status, 0);
+  assert.equal(plantCare("2026-05-01", "add", "Cactus", "30", "--room", "Hall").status, 0);
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera\n2026-05-02  Cactus (Hall)\n");
+});
+
+const refused = [
+  [],
+  ["Kitchen"],
+  ["add"],
+  ["add", "Cactus"],
+  ["add", "", "7"],
+  ["add", "Cactus", ""],
+  ["add", "Cactus", "7", "now"],
+  ["add", "Cactus", "-3"],
+  ["add", "Cactus", "7", "--loud"],
+  ["add", "Cactus", "7", "--room"],
+  ["add", "Cactus", "7", "--room", "-x"],
+  ["add", "Cactus", "7", "--room", "Hall", "--room", "Hall"],
+  ["add", "Cactus", "7", "--room", ""],
+  ["add", "Cactus", "7", "--room="],
+  ["add", "Cactus", "7", "--room", " \t"],
+  ["water"],
+  ["water", "Monstera", "now"],
+  ["water", "Monstera", "--loud"],
+  ["water", "Monstera", "--room", "Hall"],
+  ["list", "Kitchen"],
+  ["list", "--loud"],
+  ["list", "--room", "Hall"],
+  ["due", "Kitchen"],
+  ["due", "--loud"],
+  ["due", "--room=Hall"],
+  ["move", "Monstera", "Hall"],
+];
+
+for (const args of refused) {
+  test(`refused with the usage text: ${JSON.stringify(args)}`, () => {
+    plantCare("2026-05-01", "add", "Monstera", "7");
+    const before = saved();
+    const { status, stdout, stderr } = plantCare("2026-05-02", ...args);
+    assert.equal(status, 1);
+    assert.equal(stdout, "");
+    assert.match(stderr, /^plant-care add <name> <days> \[--room <room>\] .*\n(plant-care .*\n){3}$/);
+    assert.deepEqual(saved(), before);
+  });
+}
+
+test("arguments are checked before the plants are read", () => {
+  writeFileSync(path.join(folder, "plants.json"), "not JSON");
+  assert.match(plantCare("2026-05-01", "list", "Kitchen").stderr, /^plant-care add /);
+});
+
+test("names that start with - can be typed", () => {
+  plantCare("2026-05-01", "add", "--room=-x", "--", "-Fern", "7");
+  assert.equal(plantCare("2026-05-01", "water", "--", "-Fern").status, 0);
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-08  -Fern (-x)\n");
+});
+
+test("an interval of 0 keeps its message", () => {
+  const { status, stderr } = plantCare("2026-05-01", "add", "Monstera", "0");
+  assert.equal(status, 1);
+  assert.equal(stderr, "The interval is a whole number of days, at least 1\n");
 });
