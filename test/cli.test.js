@@ -113,3 +113,51 @@ test("list, due and water work on a file saved without rooms", () => {
   assert.equal(plantCare("2026-05-08", "water", "Monstera").status, 0);
   assert.equal(plantCare("2026-05-08", "list").stdout, "2026-05-15  Monstera\n");
 });
+
+test("move puts a plant in another room and prints nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const moved = plantCare("2026-05-01", "move", "Monstera", "Living room");
+  assert.deepEqual([moved.status, moved.stdout, moved.stderr], [0, "", ""]);
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Living room)\n");
+});
+
+test("move on an unknown plant is refused", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const before = plantsFile();
+  const { status, stdout, stderr } = plantCare("2026-05-01", "move", "Ficus", "Kitchen");
+  assert.deepEqual([status, stdout, stderr], [1, "", "There is no Ficus\n"]);
+  assert.equal(plantsFile(), before);
+});
+
+test("move gives a plant of a file saved without rooms its first one, and keeps its next watering", () => {
+  const saved = [{ name: "Monstera", interval: 7, lastWatered: "2026-05-01" }];
+  writeFileSync(path.join(folder, "plants.json"), JSON.stringify(saved));
+  assert.equal(plantCare("2026-05-02", "move", "Monstera", "Kitchen").status, 0);
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera (Kitchen)\n");
+});
+
+test("move to the room a plant is already in changes nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const { status, stdout, stderr } = plantCare("2026-05-02", "move", "Monstera", "Kitchen");
+  assert.deepEqual([status, stdout, stderr], [0, "", ""]);
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Monstera (Kitchen)\n");
+});
+
+const refusedMoves = [
+  ["an unquoted room of two words", "move", "Monstera", "Living", "room"],
+  ["a missing room", "move", "Monstera"],
+  ["--room", "move", "Monstera", "--room", "Kitchen"],
+  ["an empty room for an unknown plant", "move", "Ficus", ""],
+];
+
+for (const [what, ...args] of refusedMoves) {
+  test(`move refuses ${what} with the usage text`, () => {
+    plantCare("2026-05-01", "add", "Monstera", "7");
+    const before = plantsFile();
+    const { status, stdout, stderr } = plantCare("2026-05-01", ...args);
+    assert.equal(status, 1);
+    assert.equal(stdout, "");
+    assert.match(stderr, /^plant-care move <name> <room> /m);
+    assert.equal(plantsFile(), before);
+  });
+}
