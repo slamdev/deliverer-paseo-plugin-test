@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -51,4 +51,68 @@ test("watering an unknown plant is refused", () => {
   const { status, stderr } = plantCare("2026-05-01", "water", "Ficus");
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
+});
+
+test("a snoozed plant is left out of due until its snooze is over", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const { status, stdout } = plantCare("2026-05-01", "snooze", "Monstera", "3");
+  assert.equal(status, 0);
+  assert.equal(stdout, "");
+  assert.equal(plantCare("2026-05-03", "due").stdout, "");
+  assert.equal(plantCare("2026-05-04", "due").stdout, "Monstera\n");
+  assert.equal(plantCare("2026-05-05", "due").stdout, "Monstera\n");
+});
+
+test("a snooze puts off a watering that is still to come, and the list shows the new date", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-02", "snooze", "Monstera", "3");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-11  Monstera\n2026-05-02  Cactus\n");
+});
+
+test("watering a snoozed plant ends the snooze", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "snooze", "Monstera", "30");
+  plantCare("2026-05-02", "water", "Monstera");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-09  Monstera\n");
+  assert.equal(plantCare("2026-05-09", "due").stdout, "Monstera\n");
+});
+
+test("a second snooze replaces the first one", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-02", "snooze", "Monstera", "10");
+  plantCare("2026-05-03", "snooze", "Monstera", "2");
+  assert.equal(plantCare("2026-05-03", "list").stdout, "2026-05-10  Monstera\n");
+});
+
+test("a snooze of days that are not a whole number of at least 1 is refused", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  for (const days of ["0", "-2", "1.5", "soon", ""]) {
+    const { status, stderr } = plantCare("2026-05-01", "snooze", "Monstera", days);
+    assert.equal(status, 1, days);
+    assert.equal(stderr, "The days are a whole number, at least 1\n", days);
+  }
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera\n");
+});
+
+test("snoozing an unknown plant is refused", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const { status, stderr } = plantCare("2026-05-01", "snooze", "Ficus", "3");
+  assert.equal(status, 1);
+  assert.equal(stderr, "There is no Ficus\n");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera\n");
+});
+
+test("plants saved before snoozing existed work with every command", () => {
+  const saved = [{ name: "Monstera", interval: 7, lastWatered: "2026-05-01" }];
+  writeFileSync(path.join(folder, "plants.json"), JSON.stringify(saved));
+  assert.equal(plantCare("2026-05-08", "due").stdout, "Monstera\n");
+  assert.equal(plantCare("2026-05-08", "add", "Cactus", "30").status, 0);
+  assert.equal(plantCare("2026-05-08", "snooze", "Monstera", "2").status, 0);
+  assert.equal(plantCare("2026-05-08", "water", "Monstera").status, 0);
+  assert.equal(plantCare("2026-05-08", "list").stdout, "2026-05-15  Monstera\n2026-05-08  Cactus\n");
+  const [monstera] = JSON.parse(readFileSync(path.join(folder, "plants.json"), "utf8"));
+  assert.equal("snoozedUntil" in monstera, false);
 });
