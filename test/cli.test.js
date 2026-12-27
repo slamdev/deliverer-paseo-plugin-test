@@ -176,3 +176,59 @@ test("move refuses input it does not expect and changes nothing", () => {
     assert.equal(readFileSync(file, "utf8"), before, `${args}`);
   }
 });
+
+test("list --room shows only the plants of that room, in the order of the full list", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30", "--room", "Hall");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Ivy", "5");
+  const { status, stdout } = plantCare("2026-05-01", "list", "--room", "Kitchen");
+  assert.equal(status, 0);
+  assert.equal(stdout, "2026-05-01  Monstera (Kitchen)\n2026-05-01  Fern (Kitchen)\n");
+});
+
+test("due --room shows only the names of that room's due plants", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30", "--room", "Hall");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Kitchen");
+  plantCare("2026-05-01", "water", "Fern");
+  const { status, stdout } = plantCare("2026-05-02", "due", "--room", "Kitchen");
+  assert.equal(status, 0);
+  assert.equal(stdout, "Monstera\n");
+});
+
+test("room filters match exactly, and a room without plants is not an error", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30", "--room", "kitchen");
+  plantCare("2026-05-01", "add", "Ivy", "5");
+  assert.equal(plantCare("2026-05-01", "list", "--room", "kitchen").stdout, "2026-05-01  Cactus (kitchen)\n");
+  assert.equal(plantCare("2026-05-01", "due", "--room", "Kitchen").stdout, "Monstera\n");
+  for (const command of ["list", "due"]) {
+    const { status, stdout, stderr } = plantCare("2026-05-01", command, "--room", "Bath");
+    assert.equal(status, 0, command);
+    assert.equal(stdout, "", command);
+    assert.equal(stderr, "", command);
+  }
+});
+
+test("list and due refuse input they do not expect and change nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const file = path.join(folder, "plants.json");
+  const before = readFileSync(file, "utf8");
+  const refused = [["Kitchen"], [""], ["--shade"], ["--room"], ["--room", ""], ["--room=   "], ["--room", "Kitchen", "extra"]];
+  for (const command of ["list", "due"]) {
+    for (const args of refused) {
+      const { status, stdout, stderr } = plantCare("2026-05-01", command, ...args);
+      assert.equal(status, 1, `${command} ${args}`);
+      assert.equal(stdout, "", `${command} ${args}`);
+      assert.match(stderr, /^plant-care add <name> <days> \[--room <room>\] /, `${command} ${args}`);
+      assert.equal(readFileSync(file, "utf8"), before, `${command} ${args}`);
+    }
+  }
+});
+
+test("the usage text shows --room for list and due", () => {
+  const { stderr } = plantCare("2026-05-01");
+  assert.match(stderr, /^plant-care list \[--room <room>\] /m);
+  assert.match(stderr, /^plant-care due \[--room <room>\] /m);
+});
