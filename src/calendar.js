@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { nextWatering } from "./plants.js";
 
-function compact(date) {
+function withoutDashes(date) {
   return date.replaceAll("-", "");
 }
 
-function escape(text) {
+function escapeCalendarText(text) {
   return text.replace(/[\\;,]/g, "\\$&");
 }
 
@@ -29,10 +29,10 @@ function entry(plant, today) {
   return [
     "BEGIN:VEVENT",
     `UID:${createHash("sha256").update(plant.name, "utf8").digest("hex")}@plant-care`,
-    `DTSTAMP:${compact(today)}T000000Z`,
-    `DTSTART;VALUE=DATE:${compact(nextWatering(plant, today))}`,
+    `DTSTAMP:${withoutDashes(today)}T000000Z`,
+    `DTSTART;VALUE=DATE:${withoutDashes(nextWatering(plant, today))}`,
     `RRULE:FREQ=DAILY;INTERVAL=${plant.interval}`,
-    `SUMMARY:Water ${escape(plant.name)}`,
+    `SUMMARY:Water ${escapeCalendarText(plant.name)}`,
     "TRANSP:TRANSPARENT",
     "END:VEVENT",
   ];

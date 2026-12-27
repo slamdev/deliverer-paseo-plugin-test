@@ -64,9 +64,10 @@ function entries(name) {
   let entry;
   for (const line of lines) {
     if (line === "BEGIN:VEVENT") entry = [];
-    else if (line === "END:VEVENT") found.push(entry);
-    else entry?.push(line);
-    if (line === "END:VEVENT") entry = undefined;
+    else if (line === "END:VEVENT") {
+      found.push(entry);
+      entry = undefined;
+    } else entry?.push(line);
   }
   return found;
 }
