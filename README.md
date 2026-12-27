@@ -6,6 +6,7 @@ A small command-line tool that says which houseplants need water today. It needs
 node src/cli.js add Monstera 7                        # water it every 7 days
 node src/cli.js add Cactus 30 --room "Living room"    # and say which room it is in
 node src/cli.js water Monstera                        # watered today
+node src/cli.js move Monstera Kitchen                 # now it stands in the kitchen
 node src/cli.js list                                  # all plants, with the date each needs water next, and the room
 node src/cli.js due                                   # only those that need water today
 ```
