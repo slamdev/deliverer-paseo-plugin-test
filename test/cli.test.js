@@ -98,17 +98,21 @@ test("a watered plant keeps its room", () => {
 });
 
 const REFUSED = {
-  "a missing word": [["add"], ["add", "Fern"], ["add", "Fern", "--room", "Hall"], ["water"]],
+  "a missing word": [["add"], ["add", "Fern"], ["add", "Fern", "--room", "Hall"], ["water"], ["move"], ["move", "Monstera"]],
   "a word too many": [
     ["add", "Fern", "3", "Kitchen"],
     ["water", "Monstera", "now"],
     ["water", "Ficus", "now"],
+    ["move", "Monstera", "Living", "room"],
     ["list", "Kitchen"],
     ["due", "Kitchen"],
   ],
   "--room where it is not taken": [
     ["water", "Monstera", "--room", "Hall"],
     ["water", "--room", "Monstera"],
+    ["move", "Monstera", "--room", "Hall"],
+    ["move", "Monstera", "Kitchen", "--room", "Hall"],
+    ["move", "Monstera", "Kitchen", "--room"],
     ["list", "--room", "Hall"],
     ["list", "--room"],
     ["due", "--room", "Hall"],
@@ -123,6 +127,8 @@ const REFUSED = {
   "a blank room name": [
     ["add", "Fern", "3", "--room", ""],
     ["add", "Fern", "3", "--room", " \t"],
+    ["move", "Monstera", ""],
+    ["move", "Monstera", " \t"],
   ],
   "a word that starts with --room=": [
     ["add", "--room=Kitchen", "3"],
@@ -131,6 +137,8 @@ const REFUSED = {
     ["add", "Cactus", "5", "--room", "--room=Hall"],
     ["water", "--room=Kitchen"],
     ["water", "Monstera", "--room="],
+    ["move", "Monstera", "--room=Kitchen"],
+    ["move", "--room=Kitchen", "Hall"],
     ["list", "--room=Kitchen"],
     ["due", "--room=Kitchen"],
     ["--room=Kitchen", "list"],
@@ -150,3 +158,38 @@ for (const [mistake, commands] of Object.entries(REFUSED)) {
     }
   });
 }
+
+test("a moved plant is in its new room, and the move prints nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const { status, stdout, stderr } = plantCare("2026-05-01", "move", "Monstera", "Living room");
+  assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: "", stderr: "" });
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Living room)\n");
+});
+
+test("moving an unknown plant is refused, and nothing changes", () => {
+  savePlants(PLANTS_WITHOUT_ROOMS);
+  const { status, stdout, stderr } = plantCare("2026-05-01", "move", "Ficus", "Kitchen");
+  assert.deepEqual({ status, stdout, stderr }, { status: 1, stdout: "", stderr: "There is no Ficus\n" });
+  assert.equal(savedPlants(), PLANTS_WITHOUT_ROOMS);
+});
+
+test("a move gives a plant saved without rooms its first room", () => {
+  savePlants(PLANTS_WITHOUT_ROOMS);
+  assert.equal(plantCare("2026-05-01", "move", "Monstera", "Kitchen").status, 0);
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Kitchen)\n");
+});
+
+test("moving a plant to the room it is in changes nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const before = savedPlants();
+  assert.equal(plantCare("2026-05-01", "move", "Monstera", "Kitchen").status, 0);
+  assert.equal(savedPlants(), before);
+});
+
+test("a moved plant is due on the same day as before", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-03", "move", "Monstera", "Kitchen");
+  assert.equal(plantCare("2026-05-07", "due").stdout, "");
+  assert.equal(plantCare("2026-05-08", "due").stdout, "Monstera\n");
+});
