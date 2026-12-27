@@ -1,0 +1,56 @@
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, test } from "node:test";
+
+const cli = path.resolve(import.meta.dirname, "../src/cli.js");
+
+let folder;
+let server;
+
+beforeEach(() => {
+  folder = mkdtempSync(path.join(tmpdir(), "plant-care-"));
+});
+
+afterEach(() => {
+  server?.kill();
+  rmSync(folder, { recursive: true, force: true });
+});
+
+const envOn = (today) => ({
+  ...process.env,
+  PLANT_CARE_FILE: path.join(folder, "plants.json"),
+  PLANT_CARE_PHOTOS: folder,
+  PLANT_CARE_TODAY: today,
+});
+
+const plantCare = (today, ...args) => spawnSync(process.execPath, [cli, ...args], { env: envOn(today) });
+
+async function serve(today) {
+  server = spawn(process.execPath, [cli, "serve", "0"], { env: envOn(today) });
+  const [line] = await once(server.stdout, "data");
+  return String(line).trim();
+}
+
+test("the web page shows when each plant needs water next", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  const address = await serve("2026-05-02");
+  assert.match(await (await fetch(address)).text(), /Monstera: 2026-05-08/);
+});
+
+test("a name is shown as it was typed", async () => {
+  plantCare("2026-05-01", "add", "<b>Fern</b>", "7");
+  const address = await serve("2026-05-01");
+  assert.match(await (await fetch(address)).text(), /&lt;b&gt;Fern&lt;\/b&gt;/);
+});
+
+test("a plant's photo is on the web page", async () => {
+  writeFileSync(path.join(folder, "Monstera.jpg"), "a photo");
+  const address = await serve("2026-05-01");
+  assert.equal(await (await fetch(`${address}/photos/Monstera.jpg`)).text(), "a photo");
+  assert.equal((await fetch(`${address}/photos/Fern.jpg`)).status, 404);
+});
