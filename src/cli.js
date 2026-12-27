@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { addPlant, duePlants, nextWatering, waterPlant } from "./plants.js";
+import { addPlant, duePlants, movePlant, nextWatering, waterPlant } from "./plants.js";
 
 const USAGE = `plant-care add <name> <days> [--room <room>]   add a plant, its interval and its room
 plant-care water <name>                        note that a plant was watered today
+plant-care move <name> <room>                  put a plant in a room
 plant-care list                                show all plants and when each needs water next
 plant-care due                                 show the plants that need water today`;
 
@@ -11,6 +12,7 @@ plant-care due                                 show the plants that need water t
 const COMMANDS = {
   add: { words: 2, takesRoom: true },
   water: { words: 1 },
+  move: { words: 2 },
   list: { words: 0 },
   due: { words: 0 },
 };
@@ -36,6 +38,8 @@ function readArguments([command, ...words]) {
   if (expected.takesRoom && at !== -1) [, room = ""] = words.splice(at, 2);
   // Any --room still here is left over: given twice, or to a command that does not take it.
   if (words.length !== expected.words || !words.every(Boolean) || words.includes("--room")) throw new Error(USAGE);
+  // move takes its room as a plain word.
+  if (command === "move") room = words.pop();
   if (room !== undefined && (!room.trim() || room === "--room")) throw new Error(USAGE);
   return { command, words, room };
 }
@@ -46,6 +50,7 @@ function run(args) {
 
   if (command === "add") return write(addPlant(read(), name, Number(days), room));
   if (command === "water") return write(waterPlant(read(), name, today));
+  if (command === "move") return write(movePlant(read(), name, room));
   if (command === "list") {
     for (const plant of read()) {
       const where = plant.room === undefined ? "" : ` (${plant.room})`;
