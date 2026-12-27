@@ -28,11 +28,18 @@ ${plants.map((plant) => row(plant, today)).join("\n")}
 </ul>
 `;
 
+// A browser names the page a form was on in Origin. curl sends none.
+function isForeign({ headers: { origin, host } }) {
+  if (origin === undefined) return false;
+  return !URL.canParse(origin) || new URL(origin).host !== host?.toLowerCase();
+}
+
 function fail(response, error) {
   response.writeHead(error instanceof Refused ? 400 : 500).end(`${error.message}\n`);
 }
 
 function saveNote({ read, write, today }, request, response) {
+  if (isForeign(request)) return response.writeHead(403).end("Notes are left on this page only\n");
   const chunks = [];
   let size = 0;
   // What is over the limit is still read, so that the sender gets the answer, but it is not kept.

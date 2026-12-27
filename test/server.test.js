@@ -130,3 +130,18 @@ test("a long name and a text that is somewhat too long fit into a note request",
   const address = await serve("2026-05-01");
   assert.equal((await post(address, { plant: name, text: "🌵".repeat(400) })).status, 303);
 });
+
+test("a note from another website's page is refused", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const before = plantsFile();
+  const address = await serve("2026-05-01");
+  const { hostname, port } = new URL(address);
+  const note = { plant: "Monstera", text: "Look for pests" };
+  const foreign = ["http://evil.example", `http://evil.example:${port}`, `http://${hostname}:1`, "null"];
+  for (const origin of foreign) {
+    assert.equal((await post(address, note, { origin })).status, 403, origin);
+  }
+  assert.equal(plantsFile(), before);
+  assert.equal((await post(address, note, { origin: address })).status, 303);
+  assert.equal((await post(address, note)).status, 303);
+});
