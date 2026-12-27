@@ -11,6 +11,11 @@ export function waterPlant(plants, name, today) {
   return plants.map((plant) => (plant.name === name ? { ...plant, lastWatered: today } : plant));
 }
 
+// Without a room, all plants.
+export function plantsIn(plants, room) {
+  return room === undefined ? plants : plants.filter((plant) => plant.room === room);
+}
+
 export function nextWatering(plant, today) {
   if (plant.lastWatered === null) return today;
   return new Date(Date.parse(plant.lastWatered) + plant.interval * DAY_MS).toISOString().slice(0, 10);

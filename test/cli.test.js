@@ -96,3 +96,49 @@ for (const [how, ...room] of [["without a room"], ["with a room", "--room", "Kit
     assert.equal(plantsFile(), before);
   });
 }
+
+test("list --room shows only the plants in that room, as list does", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "kitchen");
+  plantCare("2026-05-01", "add", "Basil", "2", "--room", "Kitchen");
+  plantCare("2026-05-01", "water", "Basil");
+  const { stdout } = plantCare("2026-05-02", "list", "--room", "Kitchen");
+  assert.equal(stdout, "2026-05-02  Monstera (Kitchen)\n2026-05-03  Basil (Kitchen)\n");
+});
+
+test("due --room shows only the names of the due plants in that room", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "kitchen");
+  plantCare("2026-05-01", "add", "Basil", "2", "--room", "Kitchen");
+  plantCare("2026-05-01", "water", "Basil");
+  assert.equal(plantCare("2026-05-02", "due", "--room", "Kitchen").stdout, "Monstera\n");
+});
+
+for (const command of ["list", "due"]) {
+  test(`${command} of a room with no plants prints nothing and succeeds`, () => {
+    plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+    const { status, stdout, stderr } = plantCare("2026-05-01", command, "--room", "Bathroom");
+    assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: "", stderr: "" });
+  });
+
+  for (const [what, ...room] of [["a missing", "--room"], ["an empty", "--room", ""]]) {
+    test(`${command} with ${what} room name is refused and changes nothing`, () => {
+      plantCare("2026-05-01", "add", "Cactus", "30");
+      const before = plantsFile();
+      const { status, stdout, stderr } = plantCare("2026-05-01", command, ...room);
+      assert.equal(status, 1);
+      assert.equal(stdout, "");
+      assert.match(stderr, /^plant-care add <name>/);
+      assert.equal(plantsFile(), before);
+    });
+  }
+}
+
+test("a room with plants but none due prints nothing and succeeds", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "water", "Monstera");
+  const { status, stdout } = plantCare("2026-05-02", "due", "--room", "Kitchen");
+  assert.deepEqual({ status, stdout }, { status: 0, stdout: "" });
+});
