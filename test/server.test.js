@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
+import { request } from "node:http";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -29,10 +30,10 @@ const envOn = (today) => ({
 
 const plantCare = (today, ...args) => spawnSync(process.execPath, [cli, ...args], { env: envOn(today) });
 
-async function serve(today, { fileSizeLimit } = {}) {
+async function serve(today, { writesFail = false } = {}) {
   const command = [process.execPath, cli, "serve", "0"];
   // A file size limit of 0 makes every write of the server fail, also when the tests run as root.
-  if (fileSizeLimit === 0) command.unshift("sh", "-c", `ulimit -f 0; exec "$@"`, "sh");
+  if (writesFail) command.unshift("sh", "-c", `ulimit -f 0; exec "$@"`, "sh");
   server = spawn(command[0], command.slice(1), { env: envOn(today) });
   const [line] = await once(server.stdout, "data");
   return String(line).trim();
@@ -90,7 +91,7 @@ test("a note on an unknown plant or without a text is refused, and the server go
 
 test("a note that cannot be written gets an error answer, and the server goes on", async () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
-  const address = await serve("2026-05-01", { fileSizeLimit: 0 });
+  const address = await serve("2026-05-01", { writesFail: true });
   assert.equal((await post(address, { plant: "Monstera", text: "Look for pests" })).status, 500);
   assert.equal((await fetch(`${address}/nothing`)).status, 404);
 });
@@ -140,4 +141,15 @@ test("control characters in a note from the web page become spaces", async () =>
   await post(address, { plant: "Fern", text: "Pests\u001b[2J\nhere" });
   assert.equal(String(plantCare("2026-05-01", "list").stdout), "2026-05-01  Fern (Pests [2J here)\n");
   assert.equal((await post(address, { plant: "Fern", text: "\u0000\u001b" })).status, 400);
+});
+
+test("the case of the host's name makes no difference to the form", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const address = await serve("2026-05-01");
+  // fetch sets Host itself, so this request is made with node:http.
+  const headers = { origin: address, host: new URL(address).host.toUpperCase() };
+  const sent = request(`${address}/notes`, { method: "POST", headers });
+  sent.end("plant=Monstera&text=Look+for+pests");
+  const [answer] = await once(sent, "response");
+  assert.equal(answer.statusCode, 303);
 });
