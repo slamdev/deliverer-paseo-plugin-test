@@ -22,12 +22,12 @@ export function duePlants(plants, today) {
 
 export function wateringPlan(plants, from, to) {
   const waterings = plants.flatMap((plant) => {
-    const own = [];
+    const plantWaterings = [];
     const next = nextWatering(plant, from);
     for (let date = next < from ? from : next; date <= to; date = nextWatering({ ...plant, lastWatered: date }, from)) {
-      own.push({ date, name: plant.name });
+      plantWaterings.push({ date, name: plant.name });
     }
-    return own;
+    return plantWaterings;
   });
   return waterings.sort((a, b) => a.date.localeCompare(b.date));
 }

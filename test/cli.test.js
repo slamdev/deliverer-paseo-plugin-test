@@ -83,6 +83,13 @@ test("a trip without waterings has nothing to water", () => {
   assert.equal(plantCare("2026-05-02", "away", "2026-05-03", "2026-05-10").stdout, "Nothing to water\n");
 });
 
+test("a return date before the departure date has nothing to water", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const { status, stdout } = plantCare("2026-05-01", "away", "2026-05-10", "2026-05-03");
+  assert.equal(status, 0);
+  assert.equal(stdout, "Nothing to water\n");
+});
+
 test("printing the plan leaves the plants unchanged", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
   const before = readFileSync(path.join(folder, "plants.json"), "utf8");
@@ -100,7 +107,7 @@ test("a plan without both dates shows the usage text", () => {
 
 test("a date that is not YYYY-MM-DD shows the usage text", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
-  for (const dates of [["2026-05-02", "June"], ["2.5.2026", "2026-05-20"], ["2026-05-02", "2026-13-01"]]) {
+  for (const dates of [["2026-05-02", "June"], ["2.5.2026", "2026-05-20"], ["2026-05-02", "2026-13-01"], ["2026-02-30", "2026-03-10"], ["2026-04-01", "2026-04-31"]]) {
     const { status, stdout, stderr } = plantCare("2026-05-01", "away", ...dates);
     assert.equal(status, 1);
     assert.equal(stdout, "");
@@ -142,4 +149,15 @@ test("recording a trip without both dates shows the usage text", () => {
     assert.equal(status, 1);
     assert.match(stderr, /^plant-care back <from> <to> /m);
   }
+});
+
+test("recording a trip with an unreadable date shows the usage text and records nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const before = readFileSync(path.join(folder, "plants.json"), "utf8");
+  for (const dates of [["June", "2026-05-20"], ["2026-02-30", "2026-03-10"], ["2026-04-01", "2026-04-31"]]) {
+    const { status, stderr } = plantCare("2026-05-23", "back", ...dates);
+    assert.equal(status, 1);
+    assert.match(stderr, /^plant-care back <from> <to> /m);
+  }
+  assert.equal(readFileSync(path.join(folder, "plants.json"), "utf8"), before);
 });
