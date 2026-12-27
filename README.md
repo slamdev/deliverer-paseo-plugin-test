@@ -24,8 +24,9 @@ Do all of this on a computer. The plant calendar then shows in the Google Calend
 First import:
 
 1. Write the calendar file: `node src/cli.js export plants.ics`
-2. In a browser, [create a new calendar](https://support.google.com/calendar/answer/37095?hl=en) for the plants, for
-   example one named `Plants`.
+2. Create the plant calendar: in Google Calendar in a browser, on the left next to "Other calendars", click
+   Add other calendars > Create new calendar. Enter a name, for example `Plants`, and a description, then click
+   Create calendar ([Google's steps](https://support.google.com/calendar/answer/37095?hl=en&co=GENIE.Platform%3DDesktop)).
 3. Open Settings > Import & export, select `plants.ics`, choose the plant calendar and click Import
    ([Google's steps](https://support.google.com/calendar/answer/37118?hl=en&co=GENIE.Platform%3DDesktop)). Your main
    calendar is preselected, so do not skip the choice.
@@ -39,13 +40,15 @@ Each later import:
 
 ### Apple Calendar
 
-Do the import and the deleting on a Mac, with an iCloud calendar. It then shows on your iPhone too.
+Do all of this on a Mac. The plant calendar has to be an iCloud calendar; it then shows on your iPhone too.
 
 First import:
 
 1. Write the calendar file: `node src/cli.js export plants.ics`
-2. Create a new iCloud calendar for the plants, for example one named `Plants`
-   ([Apple's steps on the iPhone](https://support.apple.com/guide/iphone/use-multiple-calendars-iph3d1110d4/ios)).
+2. Create the plant calendar in your iCloud account: in Calendar on the Mac, choose File > New Calendar, type a name,
+   for example `Plants`, then press Return
+   ([Apple's steps](https://support.apple.com/guide/calendar/add-calendars-and-calendar-accounts-icl4308d6701/mac)).
+   That page does not say how to choose the account, so check that the new calendar is listed under iCloud.
 3. In Calendar on the Mac, choose File > Import, select `plants.ics` and then the plant calendar
    ([Apple's steps](https://support.apple.com/guide/calendar/import-or-export-calendars-icl1023/mac)).
 
