@@ -32,6 +32,12 @@ function fail(response, error) {
   response.writeHead(error instanceof Refused ? 400 : 500).end(`${error.message}\n`);
 }
 
+// A browser says in Origin which website the form is on. Other programs need not send it.
+function fromElsewhere({ headers: { origin, host } }) {
+  if (origin === undefined) return false;
+  return !URL.canParse(origin) || new URL(origin).host !== host?.toLowerCase();
+}
+
 function saveNote({ read, write, today }, request, response) {
   let body = "";
   // What comes after the limit is read and dropped.
@@ -55,7 +61,10 @@ function answer(plantCare, request, response) {
   if (pathname === "/") {
     return response.writeHead(200, { "content-type": "text/html" }).end(page(read(), today()));
   }
-  if (pathname === "/notes" && request.method === "POST") return saveNote(plantCare, request, response);
+  if (pathname === "/notes" && request.method === "POST") {
+    if (fromElsewhere(request)) return response.writeHead(403).end("A note is left from this page only\n");
+    return saveNote(plantCare, request, response);
+  }
   if (pathname.startsWith("/photos/")) {
     const photo = path.join(photos, decodeURIComponent(pathname.slice("/photos/".length)));
     if (existsSync(photo)) return response.writeHead(200, { "content-type": "image/jpeg" }).end(readFileSync(photo));

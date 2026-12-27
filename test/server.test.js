@@ -114,3 +114,22 @@ test("a request far longer than the server's memory is cut, and the server goes 
   assert.equal(answer.status, 200);
   assert.match(await answer.text(), /<em>a{200}<\/em>/);
 });
+
+test("a form from another website is refused and changes nothing", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const address = await serve("2026-05-01");
+  for (const origin of ["http://example.com", "http://localhost:1", "null", "not an address"]) {
+    const answer = await post(address, { plant: "Monstera", text: "Buy this" }, { headers: { origin } });
+    assert.equal(answer.status, 403, origin);
+  }
+  assert.equal(String(plantCare("2026-05-01", "list").stdout), "2026-05-01  Monstera\n");
+});
+
+test("the web page's own form is accepted", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const address = await serve("2026-05-01");
+  const fields = { plant: "Monstera", text: "Look for pests" };
+  const answer = await post(address, fields, { headers: { origin: address } });
+  assert.equal(answer.status, 200);
+  assert.match(await answer.text(), /<em>Look for pests<\/em>/);
+});
