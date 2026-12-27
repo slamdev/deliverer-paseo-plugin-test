@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { addPlant, duePlants, nextWatering, waterPlant } from "./plants.js";
+import { addNote, addPlant, duePlants, nextWatering, shownNote, waterPlant } from "./plants.js";
 import { serve } from "./server.js";
 
 const USAGE = `plant-care add <name> <days>   add a plant and its interval
 plant-care water <name>        note that a plant was watered today
+plant-care note <name> <text>  leave a note for whoever waters the plant next
 plant-care list                show all plants and when each needs water next
 plant-care due                 show the plants that need water today
 plant-care serve <port>        show all plants on a web page, for everyone at home`;
@@ -22,11 +23,15 @@ function write(plants) {
   writeFileSync(file, `${JSON.stringify(plants, null, 2)}\n`);
 }
 
-function run([command, name, days]) {
-  if (command === "add" && name && days) return write(addPlant(read(), name, Number(days)));
+function run([command, name, value]) {
+  if (command === "add" && name && value) return write(addPlant(read(), name, Number(value)));
   if (command === "water" && name) return write(waterPlant(read(), name, today()));
+  if (command === "note" && name && value) return write(addNote(read(), name, value, today()));
   if (command === "list") {
-    for (const plant of read()) console.log(`${nextWatering(plant, today())}  ${plant.name}`);
+    for (const plant of read()) {
+      const note = shownNote(plant, today());
+      console.log(`${nextWatering(plant, today())}  ${plant.name}${note && ` (${note})`}`);
+    }
     return;
   }
   if (command === "due") {
@@ -34,7 +39,7 @@ function run([command, name, days]) {
     return;
   }
   if (command === "serve" && name) {
-    const server = serve({ read, photos, today });
+    const server = serve({ read, write, photos, today });
     server.listen(Number(name), () => console.log(`http://localhost:${server.address().port}`));
     return;
   }
