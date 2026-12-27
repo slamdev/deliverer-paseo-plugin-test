@@ -30,6 +30,7 @@ function checkTrip(from, to) {
   for (const date of [from, to]) {
     if (!isDate(date)) throw new Error(`${date} is not a date in the form YYYY-MM-DD`);
   }
+  if (to < from) throw new Error("The return date is before the departure date");
 }
 
 function run([command, ...args]) {

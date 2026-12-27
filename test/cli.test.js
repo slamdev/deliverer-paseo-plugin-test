@@ -83,11 +83,16 @@ test("a trip without waterings has nothing to water", () => {
   assert.equal(plantCare("2026-05-02", "away", "2026-05-03", "2026-05-10").stdout, "Nothing to water\n");
 });
 
-test("a return date before the departure date has nothing to water", () => {
+test("a return date before the departure date is refused by both commands", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
-  const { status, stdout } = plantCare("2026-05-01", "away", "2026-05-10", "2026-05-03");
-  assert.equal(status, 0);
-  assert.equal(stdout, "Nothing to water\n");
+  const before = readFileSync(path.join(folder, "plants.json"), "utf8");
+  for (const command of ["away", "back"]) {
+    const { status, stdout, stderr } = plantCare("2026-05-23", command, "2026-05-10", "2026-05-09");
+    assert.equal(status, 1);
+    assert.equal(stdout, "");
+    assert.equal(stderr, "The return date is before the departure date\n");
+  }
+  assert.equal(readFileSync(path.join(folder, "plants.json"), "utf8"), before);
 });
 
 test("printing the plan leaves the plants unchanged", () => {
