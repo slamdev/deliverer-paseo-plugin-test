@@ -100,3 +100,17 @@ test("a long note is not cut inside an emoji", () => {
   plantCare("2026-05-01", "note", "Fern", `${"a".repeat(199)}🌵b`);
   assert.equal(plantCare("2026-05-01", "list").stdout, `2026-05-01  Fern (${"a".repeat(199)}🌵)\n`);
 });
+
+test("watering a plant removes its note", () => {
+  plantCare("2026-05-01", "add", "Fern", "7");
+  plantCare("2026-05-01", "note", "Fern", "Look for pests");
+  plantCare("2026-05-01", "water", "Fern");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-08  Fern\n");
+});
+
+test("a longer note is cut at 200 characters without a message", () => {
+  plantCare("2026-05-01", "add", "Fern", "7");
+  const { status, stdout, stderr } = plantCare("2026-05-01", "note", "Fern", `${"a".repeat(200)}bcd`);
+  assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: "", stderr: "" });
+  assert.equal(plantCare("2026-05-01", "list").stdout, `2026-05-01  Fern (${"a".repeat(200)})\n`);
+});
