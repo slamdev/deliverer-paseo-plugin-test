@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function addPlant(plants, name, interval) {
@@ -13,7 +15,20 @@ export function waterPlant(plants, name, today) {
 
 export function nextWatering(plant, today) {
   if (plant.lastWatered === null) return today;
-  return new Date(Date.parse(plant.lastWatered) + plant.interval * DAY_MS).toISOString().slice(0, 10);
+  return addDays(plant.lastWatered, plant.interval);
+}
+
+export function addDays(date, days) {
+  return new Date(Date.parse(date) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+export function withIds(plants) {
+  const taken = new Set();
+  return plants.map((plant) => {
+    const id = plant.id && !taken.has(plant.id) ? plant.id : randomUUID();
+    taken.add(id);
+    return { ...plant, id };
+  });
 }
 
 export function duePlants(plants, today) {
