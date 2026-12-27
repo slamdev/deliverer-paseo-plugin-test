@@ -2,6 +2,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const NOTE_DAYS = 14;
 const NOTE_LENGTH = 200;
 
+// A request that can't be done as asked, unlike a failure to do it.
+export class Refused extends Error {}
+
 export function addPlant(plants, name, interval) {
   if (plants.some((plant) => plant.name === name)) throw new Error(`${name} is there already`);
   if (!Number.isInteger(interval) || interval < 1) throw new Error("The interval is a whole number of days, at least 1");
@@ -23,7 +26,7 @@ export function duePlants(plants, today) {
 }
 
 export function addNote(plants, name, text, today) {
-  if (!plants.some((plant) => plant.name === name)) throw new Error(`There is no ${name}`);
+  if (!plants.some((plant) => plant.name === name)) throw new Refused(`There is no ${name}`);
   const note = { text: text.slice(0, NOTE_LENGTH), written: today };
   return plants.map((plant) => (plant.name === name ? { ...plant, note } : plant));
 }

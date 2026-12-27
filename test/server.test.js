@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -29,8 +29,9 @@ const envOn = (today) => ({
 
 const plantCare = (today, ...args) => spawnSync(process.execPath, [cli, ...args], { env: envOn(today) });
 
-async function serve(today) {
-  server = spawn(process.execPath, [cli, "serve", "0"], { env: envOn(today) });
+async function serve(today, limits = "") {
+  const command = `${limits}exec "$0" "$1" serve 0`;
+  server = spawn("sh", ["-c", command, process.execPath, cli], { env: envOn(today) });
   const [line] = await once(server.stdout, "data");
   return String(line).trim();
 }
@@ -70,4 +71,46 @@ test("a note is shown on the web page as it was typed", async () => {
   const address = await serve("2026-05-01");
   assert.match(await (await fetch(address)).text(), /<em>&lt;script&gt;alert\(1\)&lt;\/script&gt;<\/em>/);
   assert.match(String(plantCare("2026-05-01", "list").stdout), /\(<script>alert\(1\)<\/script>\)/);
+});
+
+const plantsFile = () => readFileSync(path.join(folder, "plants.json"), "utf8");
+
+const post = (address, fields, headers) =>
+  fetch(`${address}/notes`, { method: "POST", body: new URLSearchParams(fields), headers, redirect: "manual" });
+
+test("a note request that can't be done is refused, and the server goes on", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const before = plantsFile();
+  const address = await serve("2026-05-01");
+  const requests = {
+    "no body": {},
+    "no text": { body: new URLSearchParams({ plant: "Monstera" }) },
+    "no plant": { body: new URLSearchParams({ text: "Look for pests" }) },
+    "an unknown plant": { body: new URLSearchParams({ plant: "Ficus", text: "Look for pests" }) },
+  };
+  for (const [what, request] of Object.entries(requests)) {
+    const answer = await fetch(`${address}/notes`, { method: "POST", ...request });
+    assert.equal(answer.status, 400, what);
+    assert.match(await answer.text(), /^.{1,80}\n$/, what);
+  }
+  assert.equal(plantsFile(), before);
+  assert.equal((await fetch(address)).status, 200);
+});
+
+test("a note request is answered with 500 when the plants can't be read", async () => {
+  writeFileSync(path.join(folder, "plants.json"), "not JSON");
+  const address = await serve("2026-05-01");
+  assert.equal((await post(address, { plant: "Monstera", text: "Look for pests" })).status, 500);
+  assert.equal((await post(address, { plant: "Monstera", text: "Look for pests" })).status, 500);
+  assert.equal(plantsFile(), "not JSON");
+});
+
+test("a write that fails halfway is answered with 500 and leaves the plants", async () => {
+  for (let number = 1; number <= 20; number++) plantCare("2026-05-01", "add", `Plant ${number}`, "7");
+  const before = plantsFile();
+  // No file may grow beyond a block or two, which is less than these plants need.
+  const address = await serve("2026-05-01", "ulimit -f 1; ");
+  assert.equal((await post(address, { plant: "Plant 1", text: "Look for pests" })).status, 500);
+  assert.equal((await post(address, { plant: "Plant 1", text: "Look for pests" })).status, 500);
+  assert.equal(plantsFile(), before);
 });

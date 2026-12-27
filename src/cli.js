@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { addNote, addPlant, duePlants, nextWatering, shownNote, waterPlant } from "./plants.js";
 import { serve } from "./server.js";
 
@@ -20,7 +20,10 @@ function read() {
 }
 
 function write(plants) {
-  writeFileSync(file, `${JSON.stringify(plants, null, 2)}\n`);
+  // Written beside the file and then moved over it, so that a write that fails halfway leaves the old plants.
+  const target = existsSync(file) ? realpathSync(file) : file;
+  writeFileSync(`${target}.tmp`, `${JSON.stringify(plants, null, 2)}\n`);
+  renameSync(`${target}.tmp`, target);
 }
 
 function run([command, name, value]) {
