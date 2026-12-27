@@ -12,6 +12,8 @@ plant-care due [--room <room>]                 show the plants, or a room's, tha
 const file = process.env.PLANT_CARE_FILE ?? "plants.json";
 const today = process.env.PLANT_CARE_TODAY ?? new Date().toISOString().slice(0, 10);
 
+const ROOM_OPTION = { room: { type: "string" } };
+
 function read() {
   return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
 }
@@ -21,14 +23,14 @@ function write(plants) {
 }
 
 // Reads the words and options of a command that refuses what it does not expect.
-function readInput(args, words, options = {}) {
+function readInput(args, wordCount, options = {}) {
   let input;
   try {
     input = parseArgs({ args, options, allowPositionals: true });
   } catch {
     throw new Error(USAGE);
   }
-  if (input.positionals.length !== words || input.positionals.includes("") || input.values.room === "") {
+  if (input.positionals.length !== wordCount || input.positionals.includes("") || input.values.room === "") {
     throw new Error(USAGE);
   }
   return input;
@@ -36,7 +38,7 @@ function readInput(args, words, options = {}) {
 
 function run([command, ...args]) {
   if (command === "add") {
-    const { values, positionals } = readInput(args, 2, { room: { type: "string" } });
+    const { values, positionals } = readInput(args, 2, ROOM_OPTION);
     const [name, days] = positionals;
     return write(addPlant(read(), name, Number(days), values.room));
   }
@@ -46,7 +48,7 @@ function run([command, ...args]) {
     return write(movePlant(read(), name, room));
   }
   if (command === "list") {
-    const { values } = readInput(args, 0, { room: { type: "string" } });
+    const { values } = readInput(args, 0, ROOM_OPTION);
     for (const plant of plantsInRoom(read(), values.room)) {
       const room = plant.room ? ` (${plant.room})` : "";
       console.log(`${nextWatering(plant, today)}  ${plant.name}${room}`);
@@ -54,7 +56,7 @@ function run([command, ...args]) {
     return;
   }
   if (command === "due") {
-    const { values } = readInput(args, 0, { room: { type: "string" } });
+    const { values } = readInput(args, 0, ROOM_OPTION);
     for (const plant of duePlants(plantsInRoom(read(), values.room), today)) console.log(plant.name);
     return;
   }
