@@ -132,3 +132,24 @@ test("coming back without both dates shows the usage text", () => {
     assert.match(stderr, /plant-care back <from> <to>/);
   }
 });
+
+test("a date that is not a calendar day is refused and records nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const before = plantCare("2026-05-01", "list").stdout;
+  for (const command of ["away", "back"]) {
+    for (const wrong of ["2026-5-20", "2026-02-30", "2027-02-29", "2026-13-01", "2026-05", "2026-05-20T00:00", "soon"]) {
+      for (const dates of [[wrong, "2026-05-20"], ["2026-05-10", wrong]]) {
+        const { status, stdout, stderr } = plantCare("2026-05-01", command, ...dates);
+        assert.equal(status, 1, `${command} ${dates.join(" ")}`);
+        assert.equal(stdout, "");
+        assert.equal(stderr, `${wrong} is not a date in the form YYYY-MM-DD\n`);
+      }
+    }
+  }
+  assert.equal(plantCare("2026-05-01", "list").stdout, before);
+});
+
+test("the last day of February in a leap year is a date", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  assert.equal(plantCare("2026-05-01", "away", "2028-02-29", "2028-02-29").stdout, "2028-02-29  Monstera\n");
+});

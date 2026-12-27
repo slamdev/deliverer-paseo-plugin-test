@@ -24,7 +24,17 @@ export function duePlants(plants, today) {
   return plants.filter((plant) => nextWatering(plant, today) <= today);
 }
 
+// Date.parse rolls a day like 2026-02-30 over, so a date has to come out as it went in.
+function checkDate(date) {
+  const time = Date.parse(date);
+  if (Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== date) {
+    throw new Error(`${date} is not a date in the form YYYY-MM-DD`);
+  }
+}
+
 export function wateringPlan(plants, from, to) {
+  checkDate(from);
+  checkDate(to);
   const plan = [];
   for (const plant of plants) {
     const next = nextWatering(plant, from);
