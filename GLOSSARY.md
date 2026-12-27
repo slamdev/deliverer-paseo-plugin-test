@@ -21,7 +21,7 @@ One time a plant is expected to need water, on a date set by its **interval**. F
 _Avoid_: Coming watering, expected watering
 
 **Calendar entry**:
-The one entry that a **plant** has in the calendar. It repeats at the plant's **interval**, and each repeat is a **planned watering**.
+The one entry that a **plant** has in the calendar. It repeats at the plant's **interval**, and each repeat is a **planned watering**. It stays the same entry when the plant's name, interval or dates change.
 _Avoid_: Event, appointment
 
 **Due**:
