@@ -34,8 +34,11 @@ function isForeign({ headers: { origin, host } }) {
   return !URL.canParse(origin) || new URL(origin).host !== host?.toLowerCase();
 }
 
+// Only a refusal is meant for the visitor. Other messages can name paths on this computer.
 function fail(response, error) {
-  response.writeHead(error instanceof Refused ? 400 : 500).end(`${error.message}\n`);
+  if (error instanceof Refused) return response.writeHead(400).end(`${error.message}\n`);
+  console.error(error);
+  response.writeHead(500).end("Something went wrong\n");
 }
 
 function saveNote({ read, write, today }, request, response) {

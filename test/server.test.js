@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { request } from "node:http";
+import { createServer as createNetServer } from "node:net";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -115,6 +116,23 @@ test("a note request is answered with 500 when the plants can't be written, and 
   // The failed write may have damaged the file.
   writeFileSync(path.join(folder, "plants.json"), before);
   assert.equal((await fetch(address)).status, 200);
+});
+
+test("an unexpected error is answered without details and goes to the server's stderr", async (t) => {
+  // A socket can't be opened as a file, and the error of node:fs names its full path.
+  const file = path.join(folder, "plants.json");
+  const socket = createNetServer().listen(file);
+  t.after(() => socket.close());
+  await once(socket, "listening");
+  const address = await serve("2026-05-01");
+  let stderr = "";
+  server.stderr.on("data", (chunk) => (stderr += chunk));
+  const answer = await post(address, { plant: "Monstera", text: "Look for pests" });
+  assert.equal(answer.status, 500);
+  assert.equal(await answer.text(), "Something went wrong\n");
+  server.kill();
+  await once(server, "close");
+  assert.equal(stderr.split(`open '${file}'`).length - 1, 1, stderr);
 });
 
 test("a note request that is too large is refused with 413", async () => {
