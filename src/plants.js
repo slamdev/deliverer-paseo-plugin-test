@@ -32,13 +32,15 @@ function checkDate(date) {
   }
 }
 
+// The days of leaving and of return are the owner's, so the plan covers only the days in between.
 export function wateringPlan(plants, from, to) {
   checkDate(from);
   checkDate(to);
+  const firstDay = addDays(from, 1);
   const plan = [];
   for (const plant of plants) {
     const next = nextWatering(plant, from);
-    for (let date = next < from ? from : next; date <= to; date = addDays(date, plant.interval)) {
+    for (let date = next < firstDay ? firstDay : next; date < to; date = addDays(date, plant.interval)) {
       plan.push({ date, name: plant.name });
     }
   }
