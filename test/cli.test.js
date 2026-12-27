@@ -52,3 +52,52 @@ test("watering an unknown plant is refused", () => {
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
 });
+
+test("the plan of a trip shows each watering, repeated at the interval", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  const { status, stdout } = plantCare("2026-05-02", "away", "2026-05-06", "2026-05-24");
+  assert.equal(status, 0);
+  assert.equal(stdout, "2026-05-08  Monstera\n2026-05-15  Monstera\n2026-05-22  Monstera\n");
+});
+
+test("a plant that is due before the trip is watered on the first day", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  const { stdout } = plantCare("2026-05-02", "away", "2026-05-10", "2026-05-20");
+  assert.equal(stdout, "2026-05-10  Monstera\n2026-05-17  Monstera\n");
+});
+
+test("the plan is in the order of the dates, and of the list on the same day", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "add", "Basil", "2");
+  plantCare("2026-05-01", "add", "Aloe", "14");
+  const { stdout } = plantCare("2026-05-01", "away", "2026-05-03", "2026-05-10");
+  assert.equal(
+    stdout,
+    "2026-05-03  Monstera\n2026-05-03  Basil\n2026-05-03  Aloe\n2026-05-05  Basil\n2026-05-07  Basil\n" +
+      "2026-05-09  Basil\n2026-05-10  Monstera\n",
+  );
+});
+
+test("a trip without waterings says that there is nothing to water", () => {
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "water", "Cactus");
+  assert.equal(plantCare("2026-05-01", "away", "2026-05-02", "2026-05-09").stdout, "Nothing to water\n");
+});
+
+test("the plan leaves the plants as they were", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const before = plantCare("2026-05-01", "list").stdout;
+  plantCare("2026-05-01", "away", "2026-05-01", "2026-05-20");
+  assert.equal(plantCare("2026-05-01", "list").stdout, before);
+});
+
+test("a plan without both dates shows the usage text", () => {
+  for (const dates of [[], ["2026-05-02"]]) {
+    const { status, stdout, stderr } = plantCare("2026-05-01", "away", ...dates);
+    assert.equal(status, 1);
+    assert.equal(stdout, "");
+    assert.match(stderr, /plant-care away <from> <to>/);
+  }
+});
