@@ -87,3 +87,10 @@ test("control characters in a note become spaces", () => {
   plantCare("2026-05-01", "note", "Fern", "Pests\u001b[2J\nhere\u009b");
   assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Fern (Pests [2J here )\n");
 });
+
+test("a note is shown for 14 days, and the day it was written is the first", () => {
+  plantCare("2026-05-01", "add", "Fern", "30");
+  plantCare("2026-05-01", "note", "Fern", "Look for pests");
+  assert.equal(plantCare("2026-05-14", "list").stdout, "2026-05-14  Fern (Look for pests)\n");
+  assert.equal(plantCare("2026-05-15", "list").stdout, "2026-05-15  Fern\n");
+});
