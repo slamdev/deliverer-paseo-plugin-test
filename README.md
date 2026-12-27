@@ -11,8 +11,9 @@ node src/cli.js away 2026-07-01 2026-07-14   # the watering plan of a trip, to s
 node src/cli.js back 2026-07-01 2026-07-14   # home again: record the waterings of that trip
 ```
 
-The plan of a trip from `<from>` to `<to>` covers only the days in between. On the day you leave and the day you return,
-you water what `due` shows.
+The plan of a trip from `<from>` to `<to>` covers only the days in between. On the day you leave, you water what `due`
+shows, except the plants that were due before that day or were never watered: those are your neighbour's, from the next
+day on. On the day you return, run `back` first and then water what `due` shows.
 
 The plants are kept in `plants.json` in the current folder, or in the file that `PLANT_CARE_FILE` names.
 

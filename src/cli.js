@@ -36,7 +36,7 @@ function checkTrip(from, to) {
 function run([command, ...args]) {
   const [name, days] = args;
   const [from, to] = args;
-  const isTrip = from && to;
+  const hasBothDates = from && to;
   if (command === "add" && name && days) return write(addPlant(read(), name, Number(days)));
   if (command === "water" && name) return write(waterPlant(read(), name, today));
   if (command === "list") {
@@ -47,14 +47,14 @@ function run([command, ...args]) {
     for (const plant of duePlants(read(), today)) console.log(plant.name);
     return;
   }
-  if (command === "away" && isTrip) {
+  if (command === "away" && hasBothDates) {
     checkTrip(from, to);
     const plan = wateringPlan(read(), from, to);
     for (const { date, name } of plan) console.log(`${date}  ${name}`);
     if (plan.length === 0) console.log("Nothing to water");
     return;
   }
-  if (command === "back" && isTrip) {
+  if (command === "back" && hasBothDates) {
     checkTrip(from, to);
     return write(recordPlan(read(), from, to < today ? to : today));
   }
