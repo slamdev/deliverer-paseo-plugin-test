@@ -106,6 +106,13 @@ test("a changed plants file keeps its permissions", () => {
   assert.equal(statSync(plantsFile()).mode & 0o777, 0o600);
 });
 
+test("a changed plants file is still the same file", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const before = statSync(plantsFile()).ino;
+  plantCare("2026-05-01", "water", "Monstera");
+  assert.equal(statSync(plantsFile()).ino, before);
+});
+
 const asRoot = process.getuid?.() === 0 && "root may write a read-only file";
 
 test("a read-only plants file is not changed", { skip: asRoot }, () => {
