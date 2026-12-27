@@ -6,9 +6,13 @@ export function addPlant(plants, name, interval, room) {
   return [...plants, { name, interval, lastWatered: null, ...(room !== undefined && { room }) }];
 }
 
-export function waterPlant(plants, name, today) {
+function changePlant(plants, name, changes) {
   if (!plants.some((plant) => plant.name === name)) throw new Error(`There is no ${name}`);
-  return plants.map((plant) => (plant.name === name ? { ...plant, lastWatered: today } : plant));
+  return plants.map((plant) => (plant.name === name ? { ...plant, ...changes } : plant));
+}
+
+export function waterPlant(plants, name, today) {
+  return changePlant(plants, name, { lastWatered: today });
 }
 
 // All plants without a room given, else only those in that room.
@@ -17,8 +21,7 @@ export function plantsIn(plants, room) {
 }
 
 export function movePlant(plants, name, room) {
-  if (!plants.some((plant) => plant.name === name)) throw new Error(`There is no ${name}`);
-  return plants.map((plant) => (plant.name === name ? { ...plant, room } : plant));
+  return changePlant(plants, name, { room });
 }
 
 export function nextWatering(plant, today) {

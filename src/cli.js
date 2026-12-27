@@ -20,12 +20,32 @@ function write(plants) {
 }
 
 // What each command takes: how many words, which of them names a room, and whether it takes --room <room>.
+// Its run gets those words and the --room value once all of them are checked.
 const COMMANDS = {
-  add: { words: 2, takesRoom: true },
-  water: { words: 1 },
-  move: { words: 2, roomWord: 1 },
-  list: { words: 0, takesRoom: true },
-  due: { words: 0, takesRoom: true },
+  add: {
+    wordCount: 2,
+    takesRoom: true,
+    run: ([name, interval], room) => write(addPlant(read(), name, Number(interval), room)),
+  },
+  water: { wordCount: 1, run: ([name]) => write(waterPlant(read(), name, today)) },
+  move: { wordCount: 2, roomWord: 1, run: ([name, room]) => write(movePlant(read(), name, room)) },
+  list: {
+    wordCount: 0,
+    takesRoom: true,
+    run: (words, room) => {
+      for (const plant of plantsIn(read(), room)) {
+        const roomSuffix = plant.room === undefined ? "" : ` (${plant.room})`;
+        console.log(`${nextWatering(plant, today)}  ${plant.name}${roomSuffix}`);
+      }
+    },
+  },
+  due: {
+    wordCount: 0,
+    takesRoom: true,
+    run: (words, room) => {
+      for (const plant of duePlants(plantsIn(read(), room), today)) console.log(plant.name);
+    },
+  },
 };
 
 const isBlank = (word) => word.trim() === "";
@@ -33,7 +53,7 @@ const isBlank = (word) => word.trim() === "";
 // Checks all the words of a command line, so that nothing is read or changed for a wrong one.
 function parse([command, ...rest]) {
   if (!Object.hasOwn(COMMANDS, command)) throw new Error(USAGE);
-  const { words, takesRoom, roomWord } = COMMANDS[command];
+  const { wordCount, takesRoom, roomWord } = COMMANDS[command];
   const args = [];
   let room;
   for (let i = 0; i < rest.length; i++) {
@@ -47,28 +67,16 @@ function parse([command, ...rest]) {
     }
     room = value;
   }
-  const blankRoom = roomWord !== undefined && args.length === words && isBlank(args[roomWord]);
-  if (args.length !== words || args.includes("") || blankRoom || rest.some((word) => word.startsWith("--room="))) {
+  const blankRoom = roomWord !== undefined && args.length === wordCount && isBlank(args[roomWord]);
+  if (args.length !== wordCount || args.includes("") || blankRoom || rest.some((word) => word.startsWith("--room="))) {
     throw new Error(USAGE);
   }
   return { command, args, room };
 }
 
 function run(argv) {
-  const { command, args: [name, second], room } = parse(argv);
-  if (command === "add") return write(addPlant(read(), name, Number(second), room));
-  if (command === "water") return write(waterPlant(read(), name, today));
-  if (command === "move") return write(movePlant(read(), name, second));
-  if (command === "list") {
-    for (const plant of plantsIn(read(), room)) {
-      const room = plant.room === undefined ? "" : ` (${plant.room})`;
-      console.log(`${nextWatering(plant, today)}  ${plant.name}${room}`);
-    }
-    return;
-  }
-  if (command === "due") {
-    for (const plant of duePlants(plantsIn(read(), room), today)) console.log(plant.name);
-  }
+  const { command, args, room } = parse(argv);
+  COMMANDS[command].run(args, room);
 }
 
 try {
