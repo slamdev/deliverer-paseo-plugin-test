@@ -8,6 +8,8 @@ node src/cli.js add Fern 3 --room "Living room"   # the same, and name the room 
 node src/cli.js water Monstera     # watered today
 node src/cli.js list               # all plants, with the date each needs water next
 node src/cli.js due                # only those that need water today
+node src/cli.js list --room Kitchen   # only the plants of one room
+node src/cli.js due --room Kitchen    # only those of one room that need water today
 ```
 
 A room of several words needs quotes.
