@@ -133,3 +133,11 @@ test("the web page's own form is accepted", async () => {
   assert.equal(answer.status, 200);
   assert.match(await answer.text(), /<em>Look for pests<\/em>/);
 });
+
+test("control characters in a note from the web page become spaces", async () => {
+  plantCare("2026-05-01", "add", "Fern", "7");
+  const address = await serve("2026-05-01");
+  await post(address, { plant: "Fern", text: "Pests\u001b[2J\nhere" });
+  assert.equal(String(plantCare("2026-05-01", "list").stdout), "2026-05-01  Fern (Pests [2J here)\n");
+  assert.equal((await post(address, { plant: "Fern", text: "\u0000\u001b" })).status, 400);
+});

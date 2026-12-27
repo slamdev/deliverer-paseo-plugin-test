@@ -81,3 +81,9 @@ test("the words of a note need no quotes", () => {
   plantCare("2026-05-01", "note", "Fern", "Do", "not", "water");
   assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Fern (Do not water)\n");
 });
+
+test("control characters in a note become spaces", () => {
+  plantCare("2026-05-01", "add", "Fern", "7");
+  plantCare("2026-05-01", "note", "Fern", "Pests\u001b[2J\nhere\u009b");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Fern (Pests [2J here )\n");
+});
