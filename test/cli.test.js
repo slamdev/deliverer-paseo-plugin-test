@@ -116,3 +116,30 @@ test("plants saved before snoozing existed work with every command", () => {
   const [monstera] = JSON.parse(readFileSync(path.join(folder, "plants.json"), "utf8"));
   assert.equal("snoozedUntil" in monstera, false);
 });
+
+test("waking a snoozed plant takes the snooze back", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-02", "snooze", "Monstera", "3");
+  const { status, stdout } = plantCare("2026-05-02", "wake", "Monstera");
+  assert.equal(status, 0);
+  assert.equal(stdout, "");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera\n");
+  assert.equal(plantCare("2026-05-08", "due").stdout, "Monstera\n");
+});
+
+test("waking a plant that isn't snoozed changes nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  const { status, stdout } = plantCare("2026-05-02", "wake", "Monstera");
+  assert.equal(status, 0);
+  assert.equal(stdout, "");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera\n");
+});
+
+test("waking an unknown plant is refused", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const { status, stderr } = plantCare("2026-05-01", "wake", "Ficus");
+  assert.equal(status, 1);
+  assert.equal(stderr, "There is no Ficus\n");
+});

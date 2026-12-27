@@ -33,6 +33,11 @@ export function snoozePlant(plants, name, days, today) {
   });
 }
 
+export function wakePlant(plants, name) {
+  requirePlant(plants, name);
+  return plants.map((plant) => (plant.name === name ? withoutSnooze(plant) : plant));
+}
+
 export function nextWatering(plant, today) {
   if (plant.snoozedUntil) return plant.snoozedUntil;
   if (plant.lastWatered === null) return today;
