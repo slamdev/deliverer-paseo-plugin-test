@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { addPlant, duePlants, nextWatering, plantsIn, waterPlant } from "./plants.js";
+import { addPlant, duePlants, movePlant, nextWatering, plantsIn, waterPlant } from "./plants.js";
 
 const USAGE = `plant-care add <name> <days> [--room <room>]   add a plant and its interval
+plant-care move <name> <room>                  put a plant in a room
 plant-care water <name>                        note that a plant was watered today
 plant-care list [--room <room>]                show all plants and when each needs water next
 plant-care due [--room <room>]                 show the plants that need water today`;
@@ -28,6 +29,7 @@ function run(args) {
     if (plant && interval && (flag === -1 || room)) return write(addPlant(read(), plant, Number(interval), room));
   }
   if (command === "water" && name) return write(waterPlant(read(), name, today));
+  if (command === "move" && name && args[2]) return write(movePlant(read(), name, args[2]));
   if (command === "list" && (flag === -1 || room)) {
     for (const plant of plantsIn(read(), room)) {
       const suffix = plant.room ? ` (${plant.room})` : "";
