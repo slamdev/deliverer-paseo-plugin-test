@@ -13,9 +13,24 @@ export function waterPlant(plants, name, today) {
 
 export function nextWatering(plant, today) {
   if (plant.lastWatered === null) return today;
-  return new Date(Date.parse(plant.lastWatered) + plant.interval * DAY_MS).toISOString().slice(0, 10);
+  return addDays(plant.lastWatered, plant.interval);
+}
+
+function addDays(date, days) {
+  return new Date(Date.parse(date) + days * DAY_MS).toISOString().slice(0, 10);
 }
 
 export function duePlants(plants, today) {
   return plants.filter((plant) => nextWatering(plant, today) <= today);
+}
+
+export function wateringPlan(plants, from, to) {
+  const plan = [];
+  for (const plant of plants) {
+    const next = nextWatering(plant, from);
+    for (let date = next < from ? from : next; date <= to; date = addDays(date, plant.interval)) {
+      plan.push({ date, name: plant.name });
+    }
+  }
+  return plan.sort((a, b) => a.date.localeCompare(b.date));
 }
