@@ -71,6 +71,14 @@ test("a snooze puts off a watering that is still to come, and the list shows the
   assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-11  Monstera\n2026-05-02  Cactus\n");
 });
 
+test("a snooze of a plant that is already due counts from today", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-20", "snooze", "Monstera", "3");
+  assert.equal(plantCare("2026-05-20", "list").stdout, "2026-05-23  Monstera\n");
+  assert.equal(plantCare("2026-05-20", "due").stdout, "");
+});
+
 test("watering a snoozed plant ends the snooze", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
   plantCare("2026-05-01", "snooze", "Monstera", "30");
@@ -97,6 +105,19 @@ test("a snooze of days that are not a whole number of at least 1 is refused", ()
   assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera\n");
 });
 
+test("a snooze that would pass the year 9999 is refused", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  for (const days of ["2912323", "3000000", "1000000000", "1e300"]) {
+    const { status, stderr } = plantCare("2026-05-01", "snooze", "Monstera", days);
+    assert.equal(status, 1, days);
+    assert.equal(stderr, "A snooze can't go past 9999-12-31\n", days);
+  }
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera\n");
+  assert.equal(plantCare("2026-05-01", "snooze", "Monstera", "2912322").status, 0);
+  assert.equal(plantCare("2026-05-01", "list").stdout, "9999-12-31  Monstera\n");
+  assert.equal(plantCare("2026-05-01", "due").stdout, "");
+});
+
 test("snoozing an unknown plant is refused", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
   const { status, stderr } = plantCare("2026-05-01", "snooze", "Ficus", "3");
@@ -110,6 +131,9 @@ test("plants saved before snoozing existed work with every command", () => {
   writeFileSync(path.join(folder, "plants.json"), JSON.stringify(saved));
   assert.equal(plantCare("2026-05-08", "due").stdout, "Monstera\n");
   assert.equal(plantCare("2026-05-08", "add", "Cactus", "30").status, 0);
+  assert.equal(plantCare("2026-05-08", "snooze", "Monstera", "2").status, 0);
+  assert.equal(plantCare("2026-05-08", "wake", "Monstera").status, 0);
+  assert.equal(plantCare("2026-05-08", "list").stdout, "2026-05-08  Monstera\n2026-05-08  Cactus\n");
   assert.equal(plantCare("2026-05-08", "snooze", "Monstera", "2").status, 0);
   assert.equal(plantCare("2026-05-08", "water", "Monstera").status, 0);
   assert.equal(plantCare("2026-05-08", "list").stdout, "2026-05-15  Monstera\n2026-05-08  Cactus\n");
