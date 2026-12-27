@@ -18,4 +18,8 @@ _Avoid_: Event, care
 
 **Due**:
 Said of a plant whose next watering is today or was earlier. A plant that was never watered is due.
-_Avoid_: Overdue, thirsty
+_Avoid_: Thirsty
+
+**Overdue**:
+Said of a due plant whose next watering was on an earlier day.
+_Avoid_: Late
