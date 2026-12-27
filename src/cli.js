@@ -1,20 +1,20 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { addPlant, duePlants, movePlant, nextWatering, waterPlant } from "./plants.js";
+import { addPlant, duePlants, inRoom, movePlant, nextWatering, waterPlant } from "./plants.js";
 
 const USAGE = `plant-care add <name> <days> [--room <room>]   add a plant, its interval and its room
 plant-care water <name>                        note that a plant was watered today
 plant-care move <name> <room>                  put a plant in a room
-plant-care list                                show all plants and when each needs water next
-plant-care due                                 show the plants that need water today`;
+plant-care list [--room <room>]                show the plants, or one room's, and when each needs water next
+plant-care due [--room <room>]                 show the plants, or one room's, that need water today`;
 
 // The words each command needs, and whether it also takes --room.
 const COMMANDS = {
   add: { words: 2, takesRoom: true },
   water: { words: 1 },
   move: { words: 2 },
-  list: { words: 0 },
-  due: { words: 0 },
+  list: { words: 0, takesRoom: true },
+  due: { words: 0, takesRoom: true },
 };
 
 const file = process.env.PLANT_CARE_FILE ?? "plants.json";
@@ -52,13 +52,13 @@ function run(args) {
   if (command === "water") return write(waterPlant(read(), name, today));
   if (command === "move") return write(movePlant(read(), name, room));
   if (command === "list") {
-    for (const plant of read()) {
+    for (const plant of inRoom(read(), room)) {
       const where = plant.room === undefined ? "" : ` (${plant.room})`;
       console.log(`${nextWatering(plant, today)}  ${plant.name}${where}`);
     }
     return;
   }
-  for (const plant of duePlants(read(), today)) console.log(plant.name);
+  for (const plant of duePlants(inRoom(read(), room), today)) console.log(plant.name);
 }
 
 try {
