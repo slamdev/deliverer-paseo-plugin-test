@@ -31,3 +31,11 @@ export function wateringPlan(plants, from, to) {
   });
   return waterings.sort((a, b) => a.date.localeCompare(b.date));
 }
+
+export function recordPlan(plants, from, to) {
+  const plan = wateringPlan(plants, from, to);
+  return plants.map((plant) => {
+    const last = plan.findLast((watering) => watering.name === plant.name);
+    return last ? { ...plant, lastWatered: last.date } : plant;
+  });
+}
