@@ -182,21 +182,25 @@ test("move takes a plant to another room and keeps its next watering and its pla
 });
 
 test("move gives a room to a plant that has none, also one stored before rooms existed", () => {
-  writeFileSync(path.join(folder, "plants.json"), '[{ "name": "Monstera", "interval": 7, "lastWatered": null }]\n');
+  writeFileSync(path.join(folder, "plants.json"), '[{ "name": "Monstera", "interval": 7, "lastWatered": "2026-04-30" }]\n');
   plantCare("2026-05-01", "add", "Fern", "3");
-  assert.equal(plantCare("2026-05-01", "move", "Monstera", "Kitchen").status, 0);
-  assert.equal(plantCare("2026-05-01", "move", "Fern", "Bathroom").status, 0);
+  plantCare("2026-05-01", "water", "Fern");
+  for (const args of [["Monstera", "Kitchen"], ["Fern", "Bathroom"]]) {
+    const { status, stdout, stderr } = plantCare("2026-05-02", "move", ...args);
+    assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: "", stderr: "" });
+  }
   assert.equal(
-    plantCare("2026-05-01", "list").stdout,
-    "2026-05-01  Monstera  (Kitchen)\n2026-05-01  Fern  (Bathroom)\n",
+    plantCare("2026-05-02", "list").stdout,
+    "2026-05-07  Monstera  (Kitchen)\n2026-05-04  Fern  (Bathroom)\n",
   );
 });
 
-test("moving a plant to the room it is in succeeds", () => {
+test("moving a plant to the room it is in succeeds and keeps its next watering", () => {
   plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
-  const { status, stdout, stderr } = plantCare("2026-05-01", "move", "Monstera", "Kitchen");
+  plantCare("2026-05-01", "water", "Monstera");
+  const { status, stdout, stderr } = plantCare("2026-05-02", "move", "Monstera", "Kitchen");
   assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: "", stderr: "" });
-  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera  (Kitchen)\n");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera  (Kitchen)\n");
 });
 
 test("moving an unknown plant is refused", () => {
@@ -216,4 +220,27 @@ test("move without a plant name or a room is refused", () => {
     assert.match(stderr, /^plant-care add [\s\S]*\nplant-care move <name> <room>/);
   }
   assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera  (Kitchen)\n");
+});
+
+test("a name that starts with a dash is a plain word, also for a stored plant", () => {
+  writeFileSync(path.join(folder, "plants.json"), '[{ "name": "-Bob", "interval": 7, "lastWatered": null }]\n');
+  assert.equal(plantCare("2026-05-01", "water", "-Bob").status, 0);
+  assert.equal(plantCare("2026-05-01", "add", "--Sue", "7").status, 0);
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  -Bob\n2026-05-02  --Sue\n");
+});
+
+test("--room is read around words that start with a dash, also after --", () => {
+  plantCare("2026-05-01", "add", "-Bob", "--room", "Kitchen", "7");
+  plantCare("2026-05-01", "add", "--", "7", "--room=Bathroom");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  -Bob  (Kitchen)\n2026-05-01  --  (Bathroom)\n");
+  assert.equal(plantCare("2026-05-01", "move", "-Bob", "-x").status, 0);
+  assert.equal(plantCare("2026-05-01", "list", "--room", "-x").stdout, "2026-05-01  -Bob  (-x)\n");
+  assert.equal(plantCare("2026-05-01", "list", "--room", "--").status, 0);
+});
+
+test("a word that starts with a dash keeps its place, so the interval after it is not read", () => {
+  const { status, stderr } = plantCare("2026-05-01", "add", "Aloe", "-3", "5");
+  assert.equal(status, 1);
+  assert.equal(stderr, "The interval is a whole number of days, at least 1\n");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "");
 });

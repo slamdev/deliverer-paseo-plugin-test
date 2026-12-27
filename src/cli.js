@@ -20,15 +20,32 @@ function write(plants) {
   writeFileSync(file, `${JSON.stringify(plants, null, 2)}\n`);
 }
 
+// Only --room is an option. Every other word is a plain word in its place, also one that starts with a dash.
+function readWords(args) {
+  // parseArgs would stop reading options at "--", which is a plain word here
+  const stand = args.map((word) => (word === "--" ? "-" : word));
+  const { tokens } = parseArgs({ args: stand, options: { room: { type: "string" } }, strict: false, tokens: true });
+  const optionAt = new Set();
+  let room;
+  for (const { kind, rawName, index, value, inlineValue } of tokens) {
+    if (kind !== "option" || rawName !== "--room") continue;
+    optionAt.add(index);
+    if (value !== undefined && !inlineValue) optionAt.add(index + 1);
+    room = inlineValue === false ? args[index + 1] : (value ?? ""); // --room with nothing after it names no room
+  }
+  return { words: args.filter((_, index) => !optionAt.has(index)), room };
+}
+
 function run([command, ...rest]) {
-  const { values, positionals } = parseArgs({ args: rest, options: { room: { type: "string" } }, strict: false });
-  const [name, days] = positionals;
-  const { room } = values;
-  const noRoomName = room === "" || room === true; // parseArgs gives true for --room with nothing after it
+  const { words, room } = readWords(rest);
+  const [name] = words;
+  const [, days] = words; // add <name> <days>
+  const [, newRoom] = words; // move <name> <room>
+  const noRoomName = room === "";
   if (command === "add" && name && days && !noRoomName) return write(addPlant(read(), name, Number(days), room));
   if (command === "water" && name) return write(waterPlant(read(), name, today));
   // move takes the room as a plain word, so --room does not count there
-  if (command === "move" && name && positionals[1]) return write(movePlant(read(), name, positionals[1]));
+  if (command === "move" && name && newRoom) return write(movePlant(read(), name, newRoom));
   if (command === "list" && !noRoomName) {
     for (const plant of plantsInRoom(read(), room)) {
       const inRoom = plant.room === undefined ? "" : `  (${plant.room})`;
