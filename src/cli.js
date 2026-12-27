@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { addPlant, duePlants, nextWatering, waterPlant } from "./plants.js";
+import { addPlant, duePlants, movePlant, nextWatering, waterPlant } from "./plants.js";
 
 const USAGE = `plant-care add <name> <days> [--room <room>]   add a plant, its interval and its room
 plant-care water <name>                        note that a plant was watered today
+plant-care move <name> <room>                  move a plant to a room
 plant-care list                                show all plants and when each needs water next
 plant-care due                                 show the plants that need water today`;
 
@@ -40,6 +41,10 @@ function run([command, ...args]) {
     return write(addPlant(read(), name, Number(days), values.room));
   }
   if (command === "water" && args[0]) return write(waterPlant(read(), args[0], today));
+  if (command === "move") {
+    const [name, room] = readInput(args, 2).positionals;
+    return write(movePlant(read(), name, room));
+  }
   if (command === "list") {
     readInput(args, 0);
     for (const plant of read()) {

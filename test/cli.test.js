@@ -135,3 +135,70 @@ test("an interval that is not a whole number of at least 1 has its own message",
     assert.equal(stderr, "The interval is a whole number of days, at least 1\n");
   }
 });
+
+test("move gives a plant its first room and prints nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const { status, stdout, stderr } = plantCare("2026-05-01", "move", "Monstera", "Kitchen");
+  assert.equal(status, 0);
+  assert.equal(stdout, "");
+  assert.equal(stderr, "");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Kitchen)\n");
+});
+
+test("moving an unknown plant is refused", () => {
+  const { status, stdout, stderr } = plantCare("2026-05-01", "move", "Ficus", "Kitchen");
+  assert.equal(status, 1);
+  assert.equal(stdout, "");
+  assert.equal(stderr, "There is no Ficus\n");
+});
+
+test("a move changes only the room, not the watering date or the order", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Office");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-02", "move", "Monstera", "Living room");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera (Living room)\n2026-05-02  Cactus\n");
+});
+
+test("moving a plant to the room it is in succeeds", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Office");
+  const { status, stdout, stderr } = plantCare("2026-05-01", "move", "Monstera", "Office");
+  assert.equal(status, 0);
+  assert.equal(stdout, "");
+  assert.equal(stderr, "");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Office)\n");
+});
+
+test("move refuses extra words", () => {
+  assertRefused("move", "Monstera", "Living", "room");
+});
+
+test("move refuses a missing room name", () => {
+  assertRefused("move", "Monstera");
+});
+
+test("move refuses an empty room name", () => {
+  assertRefused("move", "Monstera", "");
+});
+
+test("move refuses --room", () => {
+  assertRefused("move", "Monstera", "--room", "Kitchen");
+});
+
+test("move refuses an unknown option", () => {
+  assertRefused("move", "Monstera", "Kitchen", "--force");
+});
+
+test("the form of a move is checked before the plants", () => {
+  assertRefused("move", "Ficus");
+});
+
+test("move takes names that start with - after --", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  assert.equal(plantCare("2026-05-01", "move", "Monstera", "--", "-Name").status, 0);
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (-Name)\n");
+});
+
+test("the usage text shows move", () => {
+  assert.match(plantCare("2026-05-01").stderr, /^plant-care move <name> <room> /m);
+});
