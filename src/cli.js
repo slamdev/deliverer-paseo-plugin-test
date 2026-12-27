@@ -6,7 +6,7 @@ const USAGE = `plant-care add <name> <days>   add a plant and its interval
 plant-care water <name>        note that a plant was watered today
 plant-care list                show all plants and when each needs water next
 plant-care due                 show the plants that need water today
-plant-care away <from> <to>    print the watering plan of a trip
+plant-care away <from> <to>    print the watering plan of the days between
 plant-care back <from> <to>    record the waterings of a trip`;
 
 const file = process.env.PLANT_CARE_FILE ?? "plants.json";

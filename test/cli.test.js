@@ -53,34 +53,68 @@ test("watering an unknown plant is refused", () => {
   assert.equal(stderr, "There is no Ficus\n");
 });
 
-test("the plan of a trip has every watering of a plant, at its interval", () => {
+test("the plan of a trip has every watering of a plant between the two days, at its interval", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
   plantCare("2026-05-01", "water", "Monstera");
-  const { stdout } = plantCare("2026-05-02", "away", "2026-05-08", "2026-05-22");
+  const { stdout } = plantCare("2026-05-02", "away", "2026-05-07", "2026-05-23");
   assert.equal(stdout, "2026-05-08  Monstera\n2026-05-15  Monstera\n2026-05-22  Monstera\n");
+});
+
+test("the plan leaves the days of departure and return to the owner", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  const { stdout } = plantCare("2026-05-02", "away", "2026-05-03", "2026-05-15");
+  assert.equal(stdout, "2026-05-08  Monstera\n");
 });
 
 test("the plan is in the order of the dates, and of the list on the same day", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
   plantCare("2026-05-01", "add", "Basil", "3");
-  const { stdout } = plantCare("2026-05-01", "away", "2026-05-02", "2026-05-09");
+  const { stdout } = plantCare("2026-05-01", "away", "2026-05-01", "2026-05-10");
   assert.equal(
     stdout,
     "2026-05-02  Monstera\n2026-05-02  Basil\n2026-05-05  Basil\n2026-05-08  Basil\n2026-05-09  Monstera\n",
   );
 });
 
-test("a plant that is already due when the trip starts is watered on the first day", () => {
+test("a plant whose next watering is before the departure is watered on the first day after it", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
   plantCare("2026-05-01", "water", "Monstera");
-  const { stdout } = plantCare("2026-05-02", "away", "2026-05-10", "2026-05-18");
+  const { stdout } = plantCare("2026-05-02", "away", "2026-05-09", "2026-05-18");
   assert.equal(stdout, "2026-05-10  Monstera\n2026-05-17  Monstera\n");
+});
+
+test("a plant that was never watered is watered on the first day after the departure", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const { stdout } = plantCare("2026-05-01", "away", "2026-05-09", "2026-05-18");
+  assert.equal(stdout, "2026-05-10  Monstera\n2026-05-17  Monstera\n");
+});
+
+test("a plant due on the day of departure is the owner's to water, and counts from that day", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  const { stdout } = plantCare("2026-05-02", "away", "2026-05-08", "2026-05-23");
+  assert.equal(stdout, "2026-05-15  Monstera\n2026-05-22  Monstera\n");
 });
 
 test("a trip without waterings has nothing to water", () => {
   plantCare("2026-05-01", "add", "Cactus", "30");
   plantCare("2026-05-01", "water", "Cactus");
   assert.equal(plantCare("2026-05-02", "away", "2026-05-03", "2026-05-10").stdout, "Nothing to water\n");
+});
+
+test("a trip with no day in between has nothing to water, and records nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const before = readFileSync(path.join(folder, "plants.json"), "utf8");
+  for (const dates of [["2026-05-10", "2026-05-10"], ["2026-05-10", "2026-05-11"]]) {
+    const away = plantCare("2026-05-23", "away", ...dates);
+    assert.equal(away.status, 0);
+    assert.equal(away.stdout, "Nothing to water\n");
+    const back = plantCare("2026-05-23", "back", ...dates);
+    assert.equal(back.status, 0);
+    assert.equal(back.stdout, "");
+  }
+  assert.equal(readFileSync(path.join(folder, "plants.json"), "utf8"), before);
 });
 
 test("a return date before the departure date is refused by both commands", () => {
@@ -136,18 +170,40 @@ test("after a trip, each plant's last watering is the last one of the plan", () 
   plantCare("2026-05-01", "add", "Basil", "3");
   plantCare("2026-05-01", "water", "Monstera");
   plantCare("2026-05-01", "water", "Basil");
-  const { status, stdout } = plantCare("2026-05-23", "back", "2026-05-08", "2026-05-22");
+  const { status, stdout } = plantCare("2026-05-23", "back", "2026-05-07", "2026-05-23");
   assert.equal(status, 0);
   assert.equal(stdout, "");
   assert.equal(plantCare("2026-05-23", "list").stdout, "2026-05-29  Monstera\n2026-05-23  Basil\n");
   assert.equal(plantCare("2026-05-23", "due").stdout, "Basil\n");
 });
 
-test("back before the return date records no watering after today", () => {
+test("back records no watering on the days of departure and return", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
   plantCare("2026-05-01", "water", "Monstera");
-  plantCare("2026-05-16", "back", "2026-05-08", "2026-05-22");
-  assert.equal(plantCare("2026-05-16", "list").stdout, "2026-05-22  Monstera\n");
+  plantCare("2026-05-23", "back", "2026-05-08", "2026-05-22");
+  assert.equal(plantCare("2026-05-23", "list").stdout, "2026-05-22  Monstera\n");
+});
+
+test("back comes to the same plan as away for a plant that was never watered", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-23", "back", "2026-05-09", "2026-05-18");
+  assert.equal(plantCare("2026-05-23", "list").stdout, "2026-05-24  Monstera\n");
+});
+
+test("back before the return date records the waterings up to yesterday, and none of today", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-15", "back", "2026-05-07", "2026-05-23");
+  assert.equal(plantCare("2026-05-15", "list").stdout, "2026-05-15  Monstera\n");
+});
+
+test("back for a trip that has not started yet records nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const before = readFileSync(path.join(folder, "plants.json"), "utf8");
+  const { status, stderr } = plantCare("2026-05-01", "back", "2026-05-09", "2026-05-18");
+  assert.equal(status, 0);
+  assert.equal(stderr, "");
+  assert.equal(readFileSync(path.join(folder, "plants.json"), "utf8"), before);
 });
 
 test("back keeps a later watering that was recorded by hand", () => {
