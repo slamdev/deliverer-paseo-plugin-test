@@ -116,7 +116,17 @@ const refused = [
   ["due", "Kitchen"],
   ["due", "--loud"],
   ["due", "--room=Hall"],
-  ["move", "Monstera", "Hall"],
+  ["move"],
+  ["move", "Monstera"],
+  ["move", "Monstera", "Living", "room"],
+  ["move", "Monstera", "Hall", "--loud"],
+  ["move", "Monstera", "Hall", "--room", "Hall"],
+  ["move", "Monstera", "--room=Hall"],
+  ["move", "", "Hall"],
+  ["move", "Monstera", ""],
+  ["move", "Monstera", " \t"],
+  ["move", "Ficus", ""],
+  ["move", "Ficus", " "],
 ];
 
 for (const args of refused) {
@@ -126,7 +136,7 @@ for (const args of refused) {
     const { status, stdout, stderr } = plantCare("2026-05-02", ...args);
     assert.equal(status, 1);
     assert.equal(stdout, "");
-    assert.match(stderr, /^plant-care add <name> <days> \[--room <room>\] .*\n(plant-care .*\n){3}$/);
+    assert.match(stderr, /^plant-care add <name> <days> \[--room <room>\] .*\n(plant-care .*\n){4}$/);
     assert.deepEqual(saved(), before);
   });
 }
@@ -146,4 +156,37 @@ test("an interval of 0 keeps its message", () => {
   const { status, stderr } = plantCare("2026-05-01", "add", "Monstera", "0");
   assert.equal(status, 1);
   assert.equal(stderr, "The interval is a whole number of days, at least 1\n");
+});
+
+test("move puts a plant in another room, silently, and changes nothing else", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Hall");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "water", "Monstera");
+  const { status, stdout, stderr } = plantCare("2026-05-02", "move", "Monstera", "Kitchen");
+  assert.deepEqual([status, stdout, stderr], [0, "", ""]);
+  assert.deepEqual(saved(), [
+    { name: "Monstera", interval: 7, lastWatered: "2026-05-01", room: "Kitchen" },
+    { name: "Cactus", interval: 30, lastWatered: null },
+  ]);
+});
+
+test("move gives a first room, also to a plant saved before rooms existed, and accepts the same room again", () => {
+  writeFileSync(path.join(folder, "plants.json"), '[{ "name": "Monstera", "interval": 7, "lastWatered": "2026-04-01" }]');
+  assert.equal(plantCare("2026-05-01", "move", "Monstera", " Kitchen ").status, 0);
+  assert.equal(plantCare("2026-05-01", "move", "Monstera", " Kitchen ").status, 0);
+  assert.deepEqual(saved(), [{ name: "Monstera", interval: 7, lastWatered: "2026-04-01", room: " Kitchen " }]);
+});
+
+test("moving an unknown plant is refused", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const before = saved();
+  const { status, stdout, stderr } = plantCare("2026-05-01", "move", "Ficus", "Hall");
+  assert.deepEqual([status, stdout, stderr], [1, "", "There is no Ficus\n"]);
+  assert.deepEqual(saved(), before);
+});
+
+test("a plant whose name starts with - can be moved", () => {
+  plantCare("2026-05-01", "add", "--", "-Fern", "7");
+  assert.equal(plantCare("2026-05-01", "move", "--", "-Fern", "Kitchen").status, 0);
+  assert.equal(saved()[0].room, "Kitchen");
 });

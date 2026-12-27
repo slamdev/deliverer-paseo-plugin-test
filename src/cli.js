@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { addPlant, duePlants, nextWatering, waterPlant } from "./plants.js";
+import { addPlant, duePlants, movePlant, nextWatering, waterPlant } from "./plants.js";
 
 const USAGE = `plant-care add <name> <days> [--room <room>]   add a plant, its interval and its room
 plant-care water <name>                        note that a plant was watered today
+plant-care move <name> <room>                  note that a plant now stands in a room
 plant-care list                                show all plants and when each needs water next
 plant-care due                                 show the plants that need water today`;
 
@@ -23,6 +24,7 @@ function write(plants) {
 const COMMANDS = {
   add: { words: 2, options: ["room"] },
   water: { words: 1, options: [] },
+  move: { words: 2, options: [] },
   list: { words: 0, options: [] },
   due: { words: 0, options: [] },
 };
@@ -40,13 +42,14 @@ function readArguments(args) {
   const [command, ...words] = parsed.positionals;
   const takes = Object.hasOwn(COMMANDS, command) ? COMMANDS[command] : undefined;
   const { room: rooms = [] } = parsed.values;
+  const namedRooms = command === "move" ? [...rooms, ...words.slice(1)] : rooms;
   const expected =
     takes &&
     words.length === takes.words &&
     words.every((word) => word !== "") &&
     Object.keys(parsed.values).every((option) => takes.options.includes(option)) &&
     rooms.length <= 1 &&
-    rooms.every((room) => room.trim() !== "");
+    namedRooms.every((room) => room.trim() !== "");
   if (!expected) throw new Error(USAGE);
   return { command, words, room: rooms[0] };
 }
@@ -56,6 +59,7 @@ function run(args) {
   const [name, days] = words;
   if (command === "add") return write(addPlant(read(), name, Number(days), room));
   if (command === "water") return write(waterPlant(read(), name, today));
+  if (command === "move") return write(movePlant(read(), name, words[1]));
   if (command === "list") {
     for (const plant of read()) {
       const inRoom = plant.room === undefined ? "" : ` (${plant.room})`;
