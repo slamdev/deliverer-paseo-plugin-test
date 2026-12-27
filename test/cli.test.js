@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -51,4 +51,59 @@ test("watering an unknown plant is refused", () => {
   const { status, stderr } = plantCare("2026-05-01", "water", "Ficus");
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
+});
+
+test("the plan of a trip has every watering of a plant, at its interval", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  const { stdout } = plantCare("2026-05-02", "away", "2026-05-08", "2026-05-22");
+  assert.equal(stdout, "2026-05-08  Monstera\n2026-05-15  Monstera\n2026-05-22  Monstera\n");
+});
+
+test("the plan is in the order of the dates, and of the list on the same day", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "add", "Basil", "3");
+  const { stdout } = plantCare("2026-05-01", "away", "2026-05-02", "2026-05-09");
+  assert.equal(
+    stdout,
+    "2026-05-02  Monstera\n2026-05-02  Basil\n2026-05-05  Basil\n2026-05-08  Basil\n2026-05-09  Monstera\n",
+  );
+});
+
+test("a plant that is already due when the trip starts is watered on the first day", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  const { stdout } = plantCare("2026-05-02", "away", "2026-05-10", "2026-05-18");
+  assert.equal(stdout, "2026-05-10  Monstera\n2026-05-17  Monstera\n");
+});
+
+test("a trip without waterings has nothing to water", () => {
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "water", "Cactus");
+  assert.equal(plantCare("2026-05-02", "away", "2026-05-03", "2026-05-10").stdout, "Nothing to water\n");
+});
+
+test("printing the plan leaves the plants unchanged", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const before = readFileSync(path.join(folder, "plants.json"), "utf8");
+  plantCare("2026-05-01", "away", "2026-05-02", "2026-05-20");
+  assert.equal(readFileSync(path.join(folder, "plants.json"), "utf8"), before);
+});
+
+test("a plan without both dates shows the usage text", () => {
+  for (const dates of [[], ["2026-05-02"]]) {
+    const { status, stderr } = plantCare("2026-05-01", "away", ...dates);
+    assert.equal(status, 1);
+    assert.match(stderr, /^plant-care away <from> <to> /m);
+  }
+});
+
+test("a date that is not YYYY-MM-DD shows the usage text", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  for (const dates of [["2026-05-02", "June"], ["2.5.2026", "2026-05-20"], ["2026-05-02", "2026-13-01"]]) {
+    const { status, stdout, stderr } = plantCare("2026-05-01", "away", ...dates);
+    assert.equal(status, 1);
+    assert.equal(stdout, "");
+    assert.match(stderr, /^plant-care away <from> <to> /m);
+  }
 });
