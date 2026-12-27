@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -51,4 +51,71 @@ test("watering an unknown plant is refused", () => {
   const { status, stderr } = plantCare("2026-05-01", "water", "Ficus");
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
+});
+
+test("the list shows the room of a plant after its name", () => {
+  const added = plantCare("2026-05-08", "add", "Monstera", "7", "--room", "Living room");
+  assert.equal(added.status, 0);
+  assert.equal(added.stdout, "");
+  plantCare("2026-05-08", "add", "Cactus", "30");
+  assert.equal(plantCare("2026-05-08", "list").stdout, "2026-05-08  Monstera (Living room)\n2026-05-08  Cactus\n");
+});
+
+test("--room is read in any position, with =, and the last one counts", () => {
+  plantCare("2026-05-01", "add", "--room", "Kitchen", "Monstera", "7");
+  plantCare("2026-05-01", "add", "Cactus", "--room=Hall", "30");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Hall", "--room", " Living room ");
+  plantCare("2026-05-01", "add", "--room", "Bath", "--", "-Ivy", "5");
+  assert.equal(
+    plantCare("2026-05-01", "list").stdout,
+    "2026-05-01  Monstera (Kitchen)\n2026-05-01  Cactus (Hall)\n2026-05-01  Fern ( Living room )\n2026-05-01  -Ivy (Bath)\n",
+  );
+});
+
+test("due prints only names, also for a plant with a room", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  assert.equal(plantCare("2026-05-01", "due").stdout, "Monstera\n");
+});
+
+test("watering keeps the room and ignores extra words", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  assert.equal(plantCare("2026-05-01", "water", "Monstera", "please").status, 0);
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-08  Monstera (Kitchen)\n");
+});
+
+test("a plants file from before works and its plants have no room", () => {
+  const before = [{ name: "Monstera", interval: 7, lastWatered: "2026-05-01" }];
+  writeFileSync(path.join(folder, "plants.json"), JSON.stringify(before));
+  plantCare("2026-05-02", "add", "Cactus", "30", "--room", "Hall");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera\n2026-05-02  Cactus (Hall)\n");
+});
+
+test("add refuses input it does not expect and changes nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const file = path.join(folder, "plants.json");
+  const before = readFileSync(file, "utf8");
+  const refused = [
+    [],
+    ["Fern"],
+    ["Fern", "3", "extra"],
+    ["Monstera", "7", "extra"],
+    ["", "3"],
+    ["Fern", ""],
+    ["Fern", "3", "--shade"],
+    ["Fern", "3", "--room"],
+    ["Fern", "3", "--room", ""],
+    ["Fern", "3", "--room=   "],
+    ["Monstera", "-3"],
+  ];
+  for (const args of refused) {
+    const { status, stdout, stderr } = plantCare("2026-05-01", "add", ...args);
+    assert.equal(status, 1, `${args}`);
+    assert.equal(stdout, "", `${args}`);
+    assert.match(stderr, /^plant-care add <name> <days> \[--room <room>\] /, `${args}`);
+    assert.equal(readFileSync(file, "utf8"), before, `${args}`);
+  }
+});
+
+test("a plant name of only spaces is allowed", () => {
+  assert.equal(plantCare("2026-05-01", "add", "  ", "7").status, 0);
 });
