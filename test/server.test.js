@@ -105,3 +105,12 @@ test("an empty note is refused and the old one stays", async () => {
   assert.match(page, /<em>Look for pests<\/em>/);
   assert.match(page, /<input name="text"[^>]* required>/);
 });
+
+test("a request far longer than the server's memory is cut, and the server goes on", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  process.env.NODE_OPTIONS = "--max-old-space-size=32";
+  const address = await serve("2026-05-01").finally(() => delete process.env.NODE_OPTIONS);
+  const answer = await post(address, { plant: "Monstera", text: "a".repeat(64 * 1024 * 1024) });
+  assert.equal(answer.status, 200);
+  assert.match(await answer.text(), /<em>a{200}<\/em>/);
+});

@@ -3,6 +3,8 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { addNote, nextWatering, Refused, shownNote } from "./plants.js";
 
+// Far more than a note and the name of its plant need.
+const BODY_LIMIT = 64 * 1024;
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escapeHtml = (text) => text.replace(/[&<>"']/g, (character) => ENTITIES[character]);
 
@@ -32,7 +34,10 @@ function fail(response, error) {
 
 function saveNote({ read, write, today }, request, response) {
   let body = "";
-  request.on("data", (chunk) => (body += chunk));
+  // What comes after the limit is read and dropped.
+  request.on("data", (chunk) => {
+    if (body.length < BODY_LIMIT) body = (body + chunk).slice(0, BODY_LIMIT);
+  });
   request.on("end", () => {
     try {
       const form = new URLSearchParams(body);
