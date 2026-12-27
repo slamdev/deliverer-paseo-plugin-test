@@ -71,3 +71,14 @@ test("a note can't add lines or escape sequences to the list", () => {
   plantCare("2026-05-01", "note", "Monstera", "a\nb\rc\td\x1b[2Je\x7ff\x9bg\u2028h\u2029i");
   assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (a b c d [2Je f g h i)\n");
 });
+
+test("an empty note is refused, and the old one stays", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "note", "Monstera", "Look for pests");
+  for (const text of ["", "   ", "\n\t", `${" ".repeat(200)}late`]) {
+    const { status, stderr } = plantCare("2026-05-01", "note", "Monstera", text);
+    assert.equal(status, 1);
+    assert.equal(stderr, "A note needs a text\n");
+  }
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Look for pests)\n");
+});

@@ -29,7 +29,7 @@ function write(plants) {
 function run([command, name, value]) {
   if (command === "add" && name && value) return write(addPlant(read(), name, Number(value)));
   if (command === "water" && name) return write(waterPlant(read(), name, today()));
-  if (command === "note" && name && value) return write(addNote(read(), name, value, today()));
+  if (command === "note" && name && value !== undefined) return write(addNote(read(), name, value, today()));
   if (command === "list") {
     for (const plant of read()) {
       const note = shownNote(plant, today());

@@ -145,3 +145,13 @@ test("a note from another website's page is refused", async () => {
   assert.equal((await post(address, note, { origin: address })).status, 303);
   assert.equal((await post(address, note)).status, 303);
 });
+
+test("an empty note is refused on the web page, and the old one stays", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "note", "Monstera", "Look for pests");
+  const address = await serve("2026-05-01");
+  assert.equal((await post(address, { plant: "Monstera", text: "  " })).status, 400);
+  const page = await (await fetch(address)).text();
+  assert.match(page, /<em>Look for pests<\/em>/);
+  assert.match(page, /<input name="text"[^>]* required>/);
+});
