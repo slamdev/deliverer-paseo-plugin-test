@@ -111,3 +111,63 @@ test("an interval of 0 is refused with the interval error", () => {
   assert.equal(status, 1);
   assert.equal(stderr, "The interval is a whole number of days, at least 1\n");
 });
+
+function addPlantsInRooms() {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30", "--room", "Living room");
+  plantCare("2026-05-01", "add", "Fern", "3");
+  plantCare("2026-05-01", "add", "Basil", "2", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Mint", "2", "--room", "kitchen");
+}
+
+test("list --room shows only the plants of that room, as the full list shows them", () => {
+  addPlantsInRooms();
+  plantCare("2026-05-01", "water", "Monstera");
+  const { status, stdout } = plantCare("2026-05-02", "list", "--room", "Kitchen");
+  assert.equal(status, 0);
+  assert.equal(stdout, "2026-05-08  Monstera  (Kitchen)\n2026-05-02  Basil  (Kitchen)\n");
+});
+
+test("due --room prints only the names of the due plants of that room", () => {
+  addPlantsInRooms();
+  plantCare("2026-05-01", "water", "Monstera");
+  const { status, stdout } = plantCare("2026-05-02", "due", "--room", "Kitchen");
+  assert.equal(status, 0);
+  assert.equal(stdout, "Basil\n");
+});
+
+test("--room=Kitchen filters like --room Kitchen", () => {
+  addPlantsInRooms();
+  for (const command of ["list", "due"]) {
+    const spaced = plantCare("2026-05-01", command, "--room", "Kitchen").stdout;
+    assert.equal(plantCare("2026-05-01", command, "--room=Kitchen").stdout, spaced);
+  }
+});
+
+test("room names match exactly when filtering", () => {
+  addPlantsInRooms();
+  assert.equal(plantCare("2026-05-01", "list", "--room", "kitchen").stdout, "2026-05-01  Mint  (kitchen)\n");
+  assert.equal(plantCare("2026-05-01", "due", "--room", "kitchen").stdout, "Mint\n");
+});
+
+test("filtering by a room that no plant is in prints nothing and succeeds", () => {
+  addPlantsInRooms();
+  for (const command of ["list", "due"]) {
+    const { status, stdout, stderr } = plantCare("2026-05-01", command, "--room", "Attic");
+    assert.deepEqual([status, stdout, stderr], [0, "", ""]);
+  }
+});
+
+test("list and due with an empty room or --room with nothing after it are refused", () => {
+  addPlantsInRooms();
+  for (const command of ["list", "due"]) {
+    for (const room of [["--room", ""], ["--room="], ["--room"]]) {
+      const { status, stdout, stderr } = plantCare("2026-05-01", command, ...room);
+      assert.equal(status, 1);
+      assert.equal(stdout, "");
+      assert.match(stderr, /^plant-care add <name> <days>/);
+      assert.match(stderr, /plant-care list \[--room <room>\]/);
+      assert.match(stderr, /plant-care due \[--room <room>\]/);
+    }
+  }
+});
