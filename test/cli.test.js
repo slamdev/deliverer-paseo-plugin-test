@@ -65,3 +65,13 @@ test("a note on an unknown plant is refused", () => {
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
 });
+
+test("an empty note is refused and the old one stays", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "note", "Monstera", "Look for pests");
+  assert.equal(plantCare("2026-05-01", "note", "Monstera", "").status, 1);
+  const { status, stderr } = plantCare("2026-05-01", "note", "Monstera", "   ");
+  assert.equal(status, 1);
+  assert.equal(stderr, "A note needs a text\n");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Look for pests)\n");
+});

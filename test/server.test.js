@@ -94,3 +94,14 @@ test("a note that cannot be written gets an error answer, and the server goes on
   assert.equal((await post(address, { plant: "Monstera", text: "Look for pests" })).status, 500);
   assert.equal((await fetch(`${address}/nothing`)).status, 404);
 });
+
+test("an empty note is refused and the old one stays", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "note", "Monstera", "Look for pests");
+  const address = await serve("2026-05-01");
+  assert.equal((await post(address, { plant: "Monstera", text: "" })).status, 400);
+  assert.equal((await post(address, { plant: "Monstera", text: " \t " })).status, 400);
+  const page = await (await fetch(address)).text();
+  assert.match(page, /<em>Look for pests<\/em>/);
+  assert.match(page, /<input name="text"[^>]* required>/);
+});
