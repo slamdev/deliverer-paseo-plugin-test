@@ -16,8 +16,8 @@ The plants are kept in `plants.json` in the current folder, or in the file that 
 
 The calendar only shows dates. Waterings are still recorded with `water`.
 
-1. Water the plants that are due, and record each with `water`. An overdue plant's calendar entry keeps the rhythm of
-   the missed date, so it would be off once you water the plant.
+1. Water the plants that are due, and record each with `water`. If a plant's next watering has passed, its calendar
+   entry keeps the rhythm of that date, so it would be off once you water the plant.
 2. Make the file: `node src/cli.js export plants.ics`.
 3. Import it into a separate calendar that holds only the plants.
    - Google Calendar: on a computer, under Settings > Import & export. Choose the plants' calendar there.

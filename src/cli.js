@@ -4,11 +4,10 @@ import {
   chmodSync,
   constants,
   existsSync,
+  lstatSync,
   readFileSync,
-  realpathSync,
   renameSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
@@ -34,16 +33,17 @@ function write(plants) {
 }
 
 // Writes beside the file and then renames, so that a write that fails leaves an existing file whole.
-// A link stays a link, a file keeps its permissions, and one that is read-only is not replaced.
+// A link is not followed: the new file takes its place. A file keeps its permissions, and one that is read-only is not
+// replaced.
 function replaceFile(name, text) {
-  const exists = existsSync(name);
-  const target = exists ? realpathSync(name) : name;
-  if (exists) accessSync(target, constants.W_OK);
-  const temporary = path.join(path.dirname(target), `.plant-care-${process.pid}.tmp`);
+  const existing = lstatSync(name, { throwIfNoEntry: false });
+  const kept = existing && !existing.isSymbolicLink() ? existing : undefined;
+  if (kept) accessSync(name, constants.W_OK);
+  const temporary = path.join(path.dirname(name), `.plant-care-${process.pid}.tmp`);
   try {
     writeFileSync(temporary, text);
-    if (exists) chmodSync(temporary, statSync(target).mode);
-    renameSync(temporary, target);
+    if (kept) chmodSync(temporary, kept.mode);
+    renameSync(temporary, name);
   } finally {
     rmSync(temporary, { force: true });
   }

@@ -3,8 +3,11 @@ import { nextWatering } from "./plants.js";
 
 const basicDate = (date) => date.replaceAll("-", "");
 
+// A whole number without the exponent form that JavaScript gives from 1e21 on, which iCalendar does not allow.
+const plainDigits = (number) => number.toLocaleString("en-US", { useGrouping: false });
+
 // Text as RFC 5545 allows it: of the control characters only tabs, and line breaks written as \n.
-const text = (value) =>
+const escapeText = (value) =>
   value
     .replace(/[\\;,]/g, "\\$&")
     .replace(/\r\n|\r|\n/g, "\\n")
@@ -36,8 +39,8 @@ export function calendarFile(plants, today) {
       `UID:${createHash("sha256").update(plant.name).digest("hex")}`,
       `DTSTAMP:${basicDate(today)}T000000Z`,
       `DTSTART;VALUE=DATE:${basicDate(nextWatering(plant, today))}`,
-      `RRULE:FREQ=DAILY;INTERVAL=${plant.interval}`,
-      `SUMMARY:Water ${text(plant.name)}`,
+      `RRULE:FREQ=DAILY;INTERVAL=${plainDigits(plant.interval)}`,
+      `SUMMARY:Water ${escapeText(plant.name)}`,
       "TRANSP:TRANSPARENT",
       "END:VEVENT",
     ]),
