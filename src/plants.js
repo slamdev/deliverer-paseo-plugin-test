@@ -19,3 +19,15 @@ export function nextWatering(plant, today) {
 export function duePlants(plants, today) {
   return plants.filter((plant) => nextWatering(plant, today) <= today);
 }
+
+export function wateringPlan(plants, from, to) {
+  const waterings = plants.flatMap((plant) => {
+    const own = [];
+    const next = nextWatering(plant, from);
+    for (let date = next < from ? from : next; date <= to; date = nextWatering({ ...plant, lastWatered: date }, from)) {
+      own.push({ date, name: plant.name });
+    }
+    return own;
+  });
+  return waterings.sort((a, b) => a.date.localeCompare(b.date));
+}
