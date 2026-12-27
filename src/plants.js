@@ -1,6 +1,8 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOTE_DAYS = 14;
 const NOTE_LENGTH = 200;
+// The control characters, and the two that separate lines and paragraphs.
+const CONTROLS = /[\p{Cc}\u2028\u2029]/gu;
 
 // A request that can't be done as asked, unlike a failure to do it.
 export class Refused extends Error {}
@@ -27,7 +29,8 @@ export function duePlants(plants, today) {
 
 export function addNote(plants, name, text, today) {
   if (!plants.some((plant) => plant.name === name)) throw new Refused(`There is no ${name}`);
-  const note = { text: text.slice(0, NOTE_LENGTH), written: today };
+  const line = text.replace(CONTROLS, " ");
+  const note = { text: line.slice(0, NOTE_LENGTH), written: today };
   return plants.map((plant) => (plant.name === name ? { ...plant, note } : plant));
 }
 
