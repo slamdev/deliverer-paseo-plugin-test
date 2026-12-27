@@ -142,22 +142,22 @@ for (const [how, ...room] of [["without a room"], ["with a room", "--room", "Kit
   });
 }
 
-test("list --room shows only the plants in that room, as list does", () => {
+function addPlantsInRooms() {
   plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
   plantCare("2026-05-01", "add", "Cactus", "30");
   plantCare("2026-05-01", "add", "Fern", "3", "--room", "kitchen");
   plantCare("2026-05-01", "add", "Basil", "2", "--room", "Kitchen");
   plantCare("2026-05-01", "water", "Basil");
+}
+
+test("list --room shows only the plants in that room, as list does", () => {
+  addPlantsInRooms();
   const { stdout } = plantCare("2026-05-02", "list", "--room", "Kitchen");
   assert.equal(stdout, "2026-05-02  Monstera (Kitchen)\n2026-05-03  Basil (Kitchen)\n");
 });
 
 test("due --room shows only the names of the due plants in that room", () => {
-  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
-  plantCare("2026-05-01", "add", "Cactus", "30");
-  plantCare("2026-05-01", "add", "Fern", "3", "--room", "kitchen");
-  plantCare("2026-05-01", "add", "Basil", "2", "--room", "Kitchen");
-  plantCare("2026-05-01", "water", "Basil");
+  addPlantsInRooms();
   assert.equal(plantCare("2026-05-02", "due", "--room", "Kitchen").stdout, "Monstera\n");
 });
 
