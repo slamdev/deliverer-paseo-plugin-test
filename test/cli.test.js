@@ -94,3 +94,9 @@ test("a note is shown for 14 days, and the day it was written is the first", () 
   assert.equal(plantCare("2026-05-14", "list").stdout, "2026-05-14  Fern (Look for pests)\n");
   assert.equal(plantCare("2026-05-15", "list").stdout, "2026-05-15  Fern\n");
 });
+
+test("a long note is not cut inside an emoji", () => {
+  plantCare("2026-05-01", "add", "Fern", "7");
+  plantCare("2026-05-01", "note", "Fern", `${"a".repeat(199)}🌵b`);
+  assert.equal(plantCare("2026-05-01", "list").stdout, `2026-05-01  Fern (${"a".repeat(199)}🌵)\n`);
+});
