@@ -195,3 +195,56 @@ test("long lines are folded at 75 octets without splitting a character", () => {
   }
   assert.equal(start, bytes.length);
 });
+
+// Runs an export that has to fail: nothing on standard output, exit code 1.
+function refused(...args) {
+  const { status, stdout, stderr } = plantCare("2026-05-01", "export", ...args);
+  assert.equal(status, 1);
+  assert.equal(stdout, "");
+  return stderr;
+}
+
+test("a file name that does not end in .ics is refused and an earlier file stays", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  writeFileSync(path.join(folder, "plants.txt"), "old");
+  for (const name of ["plants.txt", "plants", "plants.ics.bak", "plantsics"]) {
+    assert.equal(refused(name), "The file name must end in .ics\n");
+  }
+  assert.equal(read("plants.txt"), "old");
+  assert.deepEqual(readdirSync(folder).sort(), ["plants.json", "plants.txt"]);
+});
+
+test(".ics in capitals is accepted", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  assert.equal(plantCare("2026-05-01", "export", "plants.ICS").stdout, "Wrote 1 plant to plants.ICS\n");
+  assert.match(read("plants.ICS"), /^BEGIN:VCALENDAR\r\n/);
+});
+
+test("an export without plants is refused and an earlier calendar file stays", () => {
+  writeFileSync(path.join(folder, "plants.ics"), "old");
+  assert.equal(refused("plants.ics"), "There are no plants\n"); // no plants file
+  writeFileSync(path.join(folder, "plants.json"), "[]\n");
+  assert.equal(refused("plants.ics"), "There are no plants\n");
+  assert.equal(read("plants.ics"), "old");
+  assert.deepEqual(readdirSync(folder).sort(), ["plants.ics", "plants.json"]);
+});
+
+test("a folder that does not exist is named and not created", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  assert.equal(refused("calendars/plants.ics"), "Cannot write calendars/plants.ics: the folder does not exist\n");
+  assert.deepEqual(readdirSync(folder), ["plants.json"]);
+});
+
+test("any other reason the file cannot be written is given", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  mkdirSync(path.join(folder, "plants.ics"));
+  assert.match(refused("plants.ics"), /^Cannot write plants\.ics: /);
+  assert.deepEqual(readdirSync(path.join(folder, "plants.ics")), []);
+});
+
+test("where two errors apply, the command is checked first, then the plants, then the writing", () => {
+  assert.match(refused("plants.txt", "more"), /^plant-care add /); // too many words and a wrong ending
+  assert.equal(refused("plants.txt"), "The file name must end in .ics\n"); // wrong ending and no plants
+  assert.equal(refused("calendars/plants.ics"), "There are no plants\n"); // no plants and no folder
+  assert.deepEqual(readdirSync(folder), []);
+});
