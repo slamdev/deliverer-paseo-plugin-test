@@ -16,5 +16,6 @@ The web page shows the photo `photos/Monstera.jpg` beside Monstera. `PLANT_CARE_
 
 A note is shown for 14 days, in `list` and on the web page, where everyone at home can leave one too.
 An empty note is refused, and the old one stays.
+The text of `note` is everything after the name, with or without quotes.
 
 `npm test` runs the tests.

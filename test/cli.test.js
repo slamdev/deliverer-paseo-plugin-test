@@ -90,3 +90,9 @@ test("a long note is cut to 200 characters, without cutting one in half", () => 
   assert.equal(stderr, "");
   assert.equal(plantCare("2026-05-01", "list").stdout, `2026-05-01  Monstera (${"a".repeat(199)}🌵)\n`);
 });
+
+test("a note's text needs no quotes", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "note", "Monstera", "Do", "not", "water");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Do not water)\n");
+});
