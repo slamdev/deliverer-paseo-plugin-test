@@ -20,6 +20,10 @@ _Avoid_: Event, care
 One time a plant is expected to need water, on a date set by its **interval**. For a late plant the date can lie in the past, on the day it was due.
 _Avoid_: Coming watering, expected watering
 
+**Calendar entry**:
+The one entry that a **plant** has in the calendar. It repeats at the plant's **interval**, and each repeat is a **planned watering**.
+_Avoid_: Event, appointment
+
 **Due**:
 Said of a plant whose next **planned watering** is today or was earlier. A plant that was never watered is due.
 _Avoid_: Overdue, thirsty
