@@ -15,7 +15,8 @@ node src/cli.js due --room="Living room"              # only those of the room t
 
 A name with spaces needs quotes, as in `"Living room"`. Names must match exactly, including capital letters and spaces.
 A word that starts with `-` is read as an option, so type such a plant name after a separate `--`, as in
-`water -- -Fern`, and such a room as `--room=-x`.
+`water -- -Fern`, and such a room as `--room=-x`. `move` takes the room as a plain word, so there the room goes after
+the `--` too, as in `move -- Monstera -x`.
 
 Words and options that a command does not expect are refused with the usage text.
 
