@@ -52,3 +52,86 @@ test("watering an unknown plant is refused", () => {
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
 });
+
+test("the list shows a plant's room after its name", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Living room");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Living room)\n2026-05-01  Cactus\n");
+});
+
+// A refusal shows the usage text on standard error only, and changes no plant.
+function assertRefused(...args) {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Office");
+  const { status, stdout, stderr } = plantCare("2026-05-01", ...args);
+  assert.equal(status, 1);
+  assert.equal(stdout, "");
+  assert.match(stderr, /^plant-care add <name> <days> \[--room <room>\] /);
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Office)\n");
+}
+
+test("extra words are refused", () => {
+  assertRefused("list", "Kitchen");
+});
+
+test("missing words are refused", () => {
+  assertRefused("add", "Ficus");
+});
+
+test("an unknown option is refused", () => {
+  assertRefused("due", "--room", "Kitchen");
+});
+
+test("--room without a value is refused", () => {
+  assertRefused("add", "Ficus", "7", "--room");
+});
+
+test("an empty room name is refused", () => {
+  assertRefused("add", "Ficus", "7", "--room=");
+});
+
+test("a word that starts with - counts as an option", () => {
+  assertRefused("add", "Ficus", "-3");
+});
+
+test("--room=Kitchen gives the room, and --room may stand before the words", () => {
+  plantCare("2026-05-01", "add", "--room=Kitchen", "Basil", "2");
+  plantCare("2026-05-01", "add", "--room", "Office", "Cactus", "30");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Basil (Kitchen)\n2026-05-01  Cactus (Office)\n");
+});
+
+test("names that start with - are given after -- and with --room=", () => {
+  plantCare("2026-05-01", "add", "--room=-Name", "--", "-Fern", "7");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  -Fern (-Name)\n");
+});
+
+test("water reads its input as before", () => {
+  plantCare("2026-05-01", "add", "--", "-Fern", "7");
+  assert.equal(plantCare("2026-05-01", "water", "-Fern", "now").status, 0);
+  assert.equal(plantCare("2026-05-01", "due").stdout, "");
+});
+
+test("watering a plant keeps its room", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Living room");
+  plantCare("2026-05-01", "water", "Monstera");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-08  Monstera (Living room)\n");
+});
+
+test("adding an existing plant again leaves its room as it is", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Office");
+  const { status, stderr } = plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  assert.equal(status, 1);
+  assert.equal(stderr, "Monstera is there already\n");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Office)\n");
+});
+
+test("an empty plant name is refused", () => {
+  assertRefused("add", "", "7");
+});
+
+test("an interval that is not a whole number of at least 1 has its own message", () => {
+  for (const days of ["0", "abc"]) {
+    const { status, stderr } = plantCare("2026-05-01", "add", "Monstera", days);
+    assert.equal(status, 1);
+    assert.equal(stderr, "The interval is a whole number of days, at least 1\n");
+  }
+});
