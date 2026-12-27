@@ -8,6 +8,8 @@ node src/cli.js add Cactus 30 --room "Living room"    # and say which room it is
 node src/cli.js water Monstera                        # watered today
 node src/cli.js list                                  # all plants, with the date each needs water next, and the room
 node src/cli.js due                                   # only those that need water today
+node src/cli.js list --room "Living room"             # only the plants of one room
+node src/cli.js due --room="Living room"              # only those of the room that need water today
 ```
 
 A name with spaces needs quotes, as in `"Living room"`. Names must match exactly, including capital letters and spaces.

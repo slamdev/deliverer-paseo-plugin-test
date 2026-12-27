@@ -90,6 +90,43 @@ test("add, water, list and due work on plants saved before rooms existed", () =>
   assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera\n2026-05-02  Cactus (Hall)\n");
 });
 
+test("list shows only the plants of one room, in both forms of --room and in the saved order", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30", "--room", "Hall");
+  plantCare("2026-05-01", "add", "Basil", "2", "--room", "Kitchen");
+  const kitchen = "2026-05-02  Monstera (Kitchen)\n2026-05-02  Basil (Kitchen)\n";
+  assert.equal(plantCare("2026-05-02", "list", "--room", "Kitchen").stdout, kitchen);
+  assert.equal(plantCare("2026-05-02", "list", "--room=Kitchen").stdout, kitchen);
+});
+
+test("due shows only the due plants of one room, in both forms of --room", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30", "--room", "Hall");
+  plantCare("2026-05-01", "add", "Basil", "2", "--room", "Kitchen");
+  plantCare("2026-05-01", "water", "Monstera");
+  assert.equal(plantCare("2026-05-02", "due", "--room", "Kitchen").stdout, "Basil\n");
+  assert.equal(plantCare("2026-05-02", "due", "--room=Kitchen").stdout, "Basil\n");
+});
+
+test("a room is matched exactly, and a room without plants gives no output", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  for (const command of ["list", "due"]) {
+    for (const room of ["kitchen", "Kitchen ", "Hall"]) {
+      const { status, stdout, stderr } = plantCare("2026-05-01", command, "--room", room);
+      assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: "", stderr: "" });
+    }
+  }
+});
+
+test("plants without a room, also those saved before rooms existed, are left out of one room", () => {
+  writeFileSync(path.join(folder, "plants.json"), '[{ "name": "Monstera", "interval": 7, "lastWatered": null }]');
+  plantCare("2026-05-01", "add", "Cactus", "30", "--room", "Hall");
+  for (const [command, expected] of [["list", "2026-05-01  Cactus (Hall)\n"], ["due", "Cactus\n"]]) {
+    const { status, stdout, stderr } = plantCare("2026-05-01", command, "--room", "Hall");
+    assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: expected, stderr: "" });
+  }
+});
+
 const refused = [
   [],
   ["Kitchen"],
@@ -112,10 +149,20 @@ const refused = [
   ["water", "Monstera", "--room", "Hall"],
   ["list", "Kitchen"],
   ["list", "--loud"],
-  ["list", "--room", "Hall"],
   ["due", "Kitchen"],
   ["due", "--loud"],
-  ["due", "--room=Hall"],
+  ["list", "Hall", "--room", "Hall"],
+  ["list", "--room"],
+  ["list", "--room", "Hall", "--room", "Hall"],
+  ["list", "--room", ""],
+  ["list", "--room="],
+  ["list", "--room", " \t"],
+  ["due", "Hall", "--room", "Hall"],
+  ["due", "--room"],
+  ["due", "--room", "Hall", "--room", "Hall"],
+  ["due", "--room", ""],
+  ["due", "--room="],
+  ["due", "--room", " \t"],
   ["move", "Monstera", "Hall"],
 ];
 
