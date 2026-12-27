@@ -114,3 +114,19 @@ test("a write that fails halfway is answered with 500 and leaves the plants", as
   assert.equal((await post(address, { plant: "Plant 1", text: "Look for pests" })).status, 500);
   assert.equal(plantsFile(), before);
 });
+
+test("a note request that is too large is refused with 413", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const before = plantsFile();
+  const address = await serve("2026-05-01");
+  assert.equal((await post(address, { plant: "Monstera", text: "a".repeat(20_000) })).status, 413);
+  assert.equal((await post(address, { plant: "Monstera", text: "a".repeat(5_000_000) })).status, 413);
+  assert.equal(plantsFile(), before);
+});
+
+test("a long name and a text that is somewhat too long fit into a note request", async () => {
+  const name = "Große Glücksfeder 🌿 ".repeat(5).trim();
+  plantCare("2026-05-01", "add", name, "7");
+  const address = await serve("2026-05-01");
+  assert.equal((await post(address, { plant: name, text: "🌵".repeat(400) })).status, 303);
+});

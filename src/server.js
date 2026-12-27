@@ -3,6 +3,8 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { addNote, Refused, nextWatering, shownNote } from "./plants.js";
 
+// Room for a long name and a text that is well over a note's length, percent-encoded.
+const BODY_BYTES = 8 * 1024;
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escapeHtml = (text) => text.replace(/[&<>"']/g, (character) => ENTITIES[character]);
 
@@ -31,12 +33,20 @@ function fail(response, error) {
 }
 
 function saveNote({ read, write, today }, request, response) {
-  let body = "";
-  request.on("data", (chunk) => (body += chunk));
+  const chunks = [];
+  let size = 0;
+  // What is over the limit is still read, so that the sender gets the answer, but it is not kept.
+  request.on("data", (chunk) => {
+    if (size > BODY_BYTES) return;
+    size += chunk.length;
+    if (size <= BODY_BYTES) return chunks.push(chunk);
+    response.writeHead(413).end("That note is too large\n");
+  });
   request.on("end", () => {
+    if (size > BODY_BYTES) return;
     // Runs after serve's try has been left, so it has to catch for itself.
     try {
-      const form = new URLSearchParams(body);
+      const form = new URLSearchParams(String(Buffer.concat(chunks)));
       if (!form.has("plant") || !form.has("text")) throw new Refused("A note needs a plant and a text");
       write(addNote(read(), form.get("plant"), form.get("text"), today()));
       response.writeHead(303, { location: "/" }).end();
