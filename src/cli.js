@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { addPlant, duePlants, nextWatering, waterPlant } from "./plants.js";
+import { addPlant, duePlants, nextWatering, plantsInRoom, waterPlant } from "./plants.js";
 
 const USAGE = `plant-care add <name> <days> [--room <room>]   add a plant, its interval and its room
 plant-care water <name>                        note that a plant was watered today
-plant-care list                                show all plants and when each needs water next
-plant-care due                                 show the plants that need water today`;
+plant-care list [--room <room>]                show all plants, or a room's, and when each needs water next
+plant-care due [--room <room>]                 show the plants, or a room's, that need water today`;
 
 const file = process.env.PLANT_CARE_FILE ?? "plants.json";
 const today = process.env.PLANT_CARE_TODAY ?? new Date().toISOString().slice(0, 10);
@@ -41,16 +41,16 @@ function run([command, ...args]) {
   }
   if (command === "water" && args[0]) return write(waterPlant(read(), args[0], today));
   if (command === "list") {
-    readInput(args, 0);
-    for (const plant of read()) {
+    const { values } = readInput(args, 0, { room: { type: "string" } });
+    for (const plant of plantsInRoom(read(), values.room)) {
       const room = plant.room ? ` (${plant.room})` : "";
       console.log(`${nextWatering(plant, today)}  ${plant.name}${room}`);
     }
     return;
   }
   if (command === "due") {
-    readInput(args, 0);
-    for (const plant of duePlants(read(), today)) console.log(plant.name);
+    const { values } = readInput(args, 0, { room: { type: "string" } });
+    for (const plant of duePlants(plantsInRoom(read(), values.room), today)) console.log(plant.name);
     return;
   }
   throw new Error(USAGE);
