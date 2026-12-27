@@ -1,8 +1,14 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// What is wrong with an interval, or undefined when it is right.
+export function intervalProblem(interval) {
+  if (!Number.isInteger(interval) || interval < 1) return "The interval is a whole number of days, at least 1";
+}
+
 export function addPlant(plants, name, interval) {
   if (plants.some((plant) => plant.name === name)) throw new Error(`${name} is there already`);
-  if (!Number.isInteger(interval) || interval < 1) throw new Error("The interval is a whole number of days, at least 1");
+  const problem = intervalProblem(interval);
+  if (problem) throw new Error(problem);
   return [...plants, { name, interval, lastWatered: null }];
 }
 

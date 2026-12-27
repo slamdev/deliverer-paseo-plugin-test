@@ -1,7 +1,20 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  accessSync,
+  chmodSync,
+  constants,
+  existsSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import path from "node:path";
+import { getSystemErrorMessage } from "node:util";
 import { calendarFile } from "./calendar.js";
-import { addPlant, duePlants, nextWatering, waterPlant } from "./plants.js";
+import { addPlant, duePlants, intervalProblem, nextWatering, waterPlant } from "./plants.js";
 
 const USAGE = `plant-care add <name> <days>   add a plant and its interval
 plant-care water <name>        note that a plant was watered today
@@ -20,6 +33,22 @@ function write(plants) {
   writeFileSync(file, `${JSON.stringify(plants, null, 2)}\n`);
 }
 
+// Writes beside the file and then renames, so that a write that fails leaves an existing file whole.
+// A link stays a link, a file keeps its permissions, and one that is read-only is not replaced.
+function replaceFile(name, text) {
+  const exists = existsSync(name);
+  const target = exists ? realpathSync(name) : name;
+  if (exists) accessSync(target, constants.W_OK);
+  const temporary = path.join(path.dirname(target), `.plant-care-${process.pid}.tmp`);
+  try {
+    writeFileSync(temporary, text);
+    if (exists) chmodSync(temporary, statSync(target).mode);
+    renameSync(temporary, target);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+}
+
 function run([command, name, days]) {
   if (command === "add" && name && days) return write(addPlant(read(), name, Number(days)));
   if (command === "water" && name) return write(waterPlant(read(), name, today));
@@ -34,7 +63,17 @@ function run([command, name, days]) {
   if (command === "export" && name) {
     if (!/\.ics$/i.test(name)) throw new Error("The calendar file's name has to end in .ics");
     const plants = read();
-    writeFileSync(name, calendarFile(plants, today));
+    if (plants.length === 0) throw new Error("There are no plants");
+    for (const plant of plants) {
+      const problem = intervalProblem(plant.interval);
+      if (problem) throw new Error(`${plant.name}: ${problem}`);
+    }
+    const calendar = calendarFile(plants, today);
+    try {
+      replaceFile(name, calendar);
+    } catch (error) {
+      throw new Error(`Cannot write ${name}: ${getSystemErrorMessage(error.errno)}`);
+    }
     console.log(`Wrote ${plants.length} ${plants.length === 1 ? "plant" : "plants"} to ${name}`);
     return;
   }
