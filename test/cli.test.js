@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -15,10 +25,15 @@ afterEach(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-function plantCare(today, ...args) {
-  const cli = path.resolve(import.meta.dirname, "../src/cli.js");
+const cli = path.resolve(import.meta.dirname, "../src/cli.js");
+
+function run(today, command, args) {
   const env = { ...process.env, PLANT_CARE_FILE: path.join(folder, "plants.json"), PLANT_CARE_TODAY: today };
-  return spawnSync(process.execPath, [cli, ...args], { cwd: folder, env, encoding: "utf8" });
+  return spawnSync(command, args, { cwd: folder, env, encoding: "utf8" });
+}
+
+function plantCare(today, ...args) {
+  return run(today, process.execPath, [cli, ...args]);
 }
 
 test("a plant that was never watered is due", () => {
@@ -209,4 +224,84 @@ test("long lines are folded at 75 octets without splitting a character", () => {
     entries("plants.ics").map((entry) => entry.SUMMARY),
     names.map((name) => `Water ${name}`),
   );
+});
+
+test("export with no plants, or no plants.json, is refused", () => {
+  for (const setUp of [() => {}, () => writeFileSync(path.join(folder, "plants.json"), "[]\n")]) {
+    setUp();
+    const { status, stderr, stdout } = plantCare("2026-05-01", "export", "plants.ics");
+    assert.equal(status, 1);
+    assert.equal(stderr, "There are no plants\n");
+    assert.equal(stdout, "");
+    assert.ok(!readdirSync(folder).includes("plants.ics"));
+  }
+});
+
+test("a wrong interval is refused with the name of the first such plant, and nothing is written", () => {
+  for (const interval of [0, -1, 2.5, "7", null, undefined]) {
+    const plants = JSON.stringify([
+      { name: "Cactus", interval: 30, lastWatered: null },
+      { name: "Monstera", interval, lastWatered: null },
+      { name: "Fern", interval: 0, lastWatered: null },
+    ]);
+    writeFileSync(path.join(folder, "plants.json"), plants);
+    writeFileSync(path.join(folder, "plants.ics"), "old\n");
+    const { status, stderr, stdout } = plantCare("2026-05-01", "export", "plants.ics");
+    assert.equal(status, 1);
+    assert.equal(stderr, "Monstera: The interval is a whole number of days, at least 1\n");
+    assert.equal(stdout, "");
+    assert.equal(read("plants.ics"), "old\n");
+    assert.equal(read("plants.json"), plants);
+  }
+});
+
+test("add refuses a wrong interval without a plant's name", () => {
+  const { status, stderr } = plantCare("2026-05-01", "add", "Monstera", "2.5");
+  assert.equal(status, 1);
+  assert.equal(stderr, "The interval is a whole number of days, at least 1\n");
+});
+
+test("a calendar file that cannot be written is refused with the reason, and no folder is created", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  mkdirSync(path.join(folder, "taken.ics"));
+  for (const name of ["calendars/plants.ics", "./taken.ics"]) {
+    const { status, stderr, stdout } = plantCare("2026-05-01", "export", name);
+    assert.equal(status, 1);
+    assert.ok(stderr.startsWith(`Cannot write ${name}: `), stderr);
+    assert.match(stderr, /: [^\n]*directory[^\n]*\n$/);
+    assert.equal(stdout, "");
+  }
+  assert.deepEqual(readdirSync(folder).sort(), ["plants.json", "taken.ics"]);
+});
+
+test("a write that fails part of the way leaves the existing calendar file as it was", () => {
+  for (let number = 0; number < 10; number += 1) plantCare("2026-05-01", "add", `Plant ${number}`, "7");
+  writeFileSync(path.join(folder, "plants.ics"), "old\n");
+  // A limit on the size of files stands in for a full disk.
+  const limited = 'ulimit -f 1; exec "$0" "$@"';
+  const { status, stderr } = run("2026-05-01", "sh", ["-c", limited, process.execPath, cli, "export", "plants.ics"]);
+  assert.equal(status, 1);
+  assert.match(stderr, /^Cannot write plants\.ics: [^\n]+\n$/);
+  assert.equal(read("plants.ics"), "old\n");
+  assert.deepEqual(readdirSync(folder).sort(), ["plants.ics", "plants.json"]);
+});
+
+test("a lastWatered that is not a date fails as list does, and no file is written", () => {
+  const plants = JSON.stringify([{ name: "Monstera", interval: 7, lastWatered: "yesterday" }]);
+  writeFileSync(path.join(folder, "plants.json"), plants);
+  const list = plantCare("2026-05-01", "list");
+  const { status, stderr } = plantCare("2026-05-01", "export", "plants.ics");
+  assert.equal(status, 1);
+  assert.equal(stderr, list.stderr);
+  assert.deepEqual(readdirSync(folder), ["plants.json"]);
+});
+
+test("replacing a calendar file keeps a link to it and its permissions", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  writeFileSync(path.join(folder, "real.ics"), "old\n", { mode: 0o600 });
+  symlinkSync("real.ics", path.join(folder, "plants.ics"));
+  assert.equal(plantCare("2026-05-01", "export", "plants.ics").status, 0);
+  assert.ok(lstatSync(path.join(folder, "plants.ics")).isSymbolicLink());
+  assert.equal(statSync(path.join(folder, "real.ics")).mode & 0o777, 0o600);
+  assert.ok(read("real.ics").startsWith("BEGIN:VCALENDAR\r\n"));
 });
