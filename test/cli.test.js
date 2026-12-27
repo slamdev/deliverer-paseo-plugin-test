@@ -82,3 +82,11 @@ test("an empty note is refused, and the old one stays", () => {
   }
   assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Look for pests)\n");
 });
+
+test("a long note is cut to 200 characters, without cutting one in half", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const { status, stderr } = plantCare("2026-05-01", "note", "Monstera", `${"a".repeat(199)}🌵b`);
+  assert.equal(status, 0);
+  assert.equal(stderr, "");
+  assert.equal(plantCare("2026-05-01", "list").stdout, `2026-05-01  Monstera (${"a".repeat(199)}🌵)\n`);
+});

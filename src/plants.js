@@ -30,7 +30,8 @@ export function duePlants(plants, today) {
 export function addNote(plants, name, text, today) {
   if (!plants.some((plant) => plant.name === name)) throw new Refused(`There is no ${name}`);
   const line = text.replace(CONTROLS, " ");
-  const note = { text: line.slice(0, NOTE_LENGTH), written: today };
+  // Spread into code points, so that an emoji at the end is not cut in half.
+  const note = { text: [...line].slice(0, NOTE_LENGTH).join(""), written: today };
   // Checked after the cut, which can leave nothing but spaces.
   if (!note.text.trim()) throw new Refused("A note needs a text");
   return plants.map((plant) => (plant.name === name ? { ...plant, note } : plant));
