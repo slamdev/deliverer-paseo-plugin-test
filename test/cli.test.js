@@ -113,3 +113,54 @@ test("list, due and water work on a file saved without rooms", () => {
   assert.equal(plantCare("2026-05-08", "water", "Monstera").status, 0);
   assert.equal(plantCare("2026-05-08", "list").stdout, "2026-05-15  Monstera\n");
 });
+
+test("list shows only the plants of one room, spelled exactly the same, in the usual order", () => {
+  plantCare("2026-05-08", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-08", "add", "Cactus", "30", "--room", "kitchen");
+  plantCare("2026-05-08", "add", "Ivy", "5");
+  plantCare("2026-05-08", "add", "Basil", "2", "--room", "Kitchen");
+  const { status, stdout } = plantCare("2026-05-08", "list", "--room", "Kitchen");
+  assert.equal(status, 0);
+  assert.equal(stdout, "2026-05-08  Monstera (Kitchen)\n2026-05-08  Basil (Kitchen)\n");
+});
+
+test("due shows only the names of the due plants of one room", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Ivy", "5", "--room", "kitchen");
+  plantCare("2026-05-01", "add", "Basil", "2");
+  plantCare("2026-05-01", "water", "Cactus");
+  const { status, stdout } = plantCare("2026-05-02", "due", "--room", "Kitchen");
+  assert.equal(status, 0);
+  assert.equal(stdout, "Monstera\n");
+});
+
+test("a room that no plant is in gives no output, also with a file saved without rooms", () => {
+  const saved = [{ name: "Monstera", interval: 7, lastWatered: null }];
+  writeFileSync(path.join(folder, "plants.json"), JSON.stringify(saved));
+  for (const command of ["list", "due"]) {
+    const { status, stdout, stderr } = plantCare("2026-05-08", command, "--room", "Kitchen");
+    assert.deepEqual([status, stdout, stderr], [0, "", ""]);
+  }
+});
+
+const refusedFilter = [
+  ["an extra word", "list", "Kitchen"],
+  ["an extra word", "due", "Kitchen"],
+  ["an unknown option", "list", "--rom", "Kitchen"],
+  ["an empty room", "due", "--room", ""],
+  ["--room without a value", "list", "--room"],
+];
+
+for (const [what, command, ...args] of refusedFilter) {
+  test(`${command} refuses ${what} with the usage text`, () => {
+    plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+    const before = plantsFile();
+    const { status, stdout, stderr } = plantCare("2026-05-01", command, ...args);
+    assert.equal(status, 1);
+    assert.equal(stdout, "");
+    assert.match(stderr, /^plant-care add <name> <days> \[--room <room>\] /);
+    assert.match(stderr, /plant-care list \[--room <room>\] .*\nplant-care due \[--room <room>\] /);
+    assert.equal(plantsFile(), before);
+  });
+}
