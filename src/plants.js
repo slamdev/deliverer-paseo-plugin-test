@@ -19,3 +19,8 @@ export function nextWatering(plant, today) {
 export function duePlants(plants, today) {
   return plants.filter((plant) => nextWatering(plant, today) <= today);
 }
+
+export function plantsInRoom(plants, room) {
+  if (room === undefined) return plants;
+  return plants.filter((plant) => plant.room === room);
+}

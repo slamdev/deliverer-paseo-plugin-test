@@ -8,9 +8,11 @@ node src/cli.js add "Snake plant" 14 --room "Living room"   # the room is option
 node src/cli.js water Monstera     # watered today
 node src/cli.js list               # all plants, with the date each needs water next
 node src/cli.js due                # only those that need water today
+node src/cli.js list --room "Living room"   # only the plants of one room
+node src/cli.js due --room "Living room"    # only the due plants of one room
 ```
 
-Names with spaces need quotes, those of plants and of rooms.
+Names with spaces need quotes, those of plants and of rooms. Rooms must match exactly, including case.
 
 The plants are kept in `plants.json` in the current folder, or in the file that `PLANT_CARE_FILE` names.
 
