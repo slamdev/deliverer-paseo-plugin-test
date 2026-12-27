@@ -105,24 +105,30 @@ const REFUSED = {
     ["water", "Ficus", "now"],
     ["list", "Kitchen"],
     ["due", "Kitchen"],
+    ["list", "--room", "Hall", "now"],
+    ["due", "--room", "Hall", "now"],
   ],
   "--room where it is not taken": [
     ["water", "Monstera", "--room", "Hall"],
     ["water", "--room", "Monstera"],
-    ["list", "--room", "Hall"],
-    ["list", "--room"],
-    ["due", "--room", "Hall"],
-    ["due", "--room"],
   ],
-  "--room without a word after it": [["add", "Fern", "3", "--room"]],
+  "--room without a word after it": [["add", "Fern", "3", "--room"], ["list", "--room"], ["due", "--room"]],
   "--room more than once": [
     ["add", "Fern", "3", "--room", "Hall", "--room", "Study"],
     ["add", "Fern", "3", "--room", "--room"],
     ["add", "--room", "--room", "Fern", "3"],
+    ["list", "--room", "Hall", "--room", "Study"],
+    ["list", "--room", "--room"],
+    ["due", "--room", "Hall", "--room", "Study"],
+    ["due", "--room", "--room"],
   ],
   "a blank room name": [
     ["add", "Fern", "3", "--room", ""],
     ["add", "Fern", "3", "--room", " \t"],
+    ["list", "--room", ""],
+    ["list", "--room", " \t"],
+    ["due", "--room", ""],
+    ["due", "--room", " \t"],
   ],
   "a word that starts with --room=": [
     ["add", "--room=Kitchen", "3"],
@@ -133,6 +139,8 @@ const REFUSED = {
     ["water", "Monstera", "--room="],
     ["list", "--room=Kitchen"],
     ["due", "--room=Kitchen"],
+    ["list", "--room", "--room=Hall"],
+    ["due", "--room", "--room=Hall"],
     ["--room=Kitchen", "list"],
   ],
 };
@@ -150,3 +158,41 @@ for (const [mistake, commands] of Object.entries(REFUSED)) {
     }
   });
 }
+
+function addPlantsInRooms() {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Hall");
+  plantCare("2026-05-01", "add", "Basil", "2", "--room", "Kitchen");
+}
+
+test("list --room shows only the plants of that room, in the usual order and with the room", () => {
+  addPlantsInRooms();
+  assert.equal(
+    plantCare("2026-05-01", "list", "--room", "Kitchen").stdout,
+    "2026-05-01  Monstera (Kitchen)\n2026-05-01  Basil (Kitchen)\n",
+  );
+});
+
+test("due --room prints only the names of the due plants of that room", () => {
+  addPlantsInRooms();
+  plantCare("2026-05-01", "water", "Monstera");
+  assert.equal(plantCare("2026-05-02", "due", "--room", "Kitchen").stdout, "Basil\n");
+});
+
+test("a room name with different capitals does not match, and no match prints nothing", () => {
+  addPlantsInRooms();
+  for (const command of ["list", "due"]) {
+    const { status, stdout, stderr } = plantCare("2026-05-01", command, "--room", "kitchen");
+    assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: "", stderr: "" }, command);
+  }
+});
+
+test("list and due without --room cover plants with and without a room", () => {
+  addPlantsInRooms();
+  assert.equal(
+    plantCare("2026-05-01", "list").stdout,
+    "2026-05-01  Monstera (Kitchen)\n2026-05-01  Cactus\n2026-05-01  Fern (Hall)\n2026-05-01  Basil (Kitchen)\n",
+  );
+  assert.equal(plantCare("2026-05-01", "due").stdout, "Monstera\nCactus\nFern\nBasil\n");
+});
