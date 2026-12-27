@@ -16,6 +16,10 @@ _Avoid_: Frequency, period
 One time a plant was given water, on a date.
 _Avoid_: Event, care
 
+**Planned watering**:
+One time a plant is expected to need water, on a date set by its **interval**. For a late plant the date can lie in the past, on the day it was due.
+_Avoid_: Coming watering, expected watering
+
 **Due**:
-Said of a plant whose next watering is today or was earlier. A plant that was never watered is due.
+Said of a plant whose next **planned watering** is today or was earlier. A plant that was never watered is due.
 _Avoid_: Overdue, thirsty
