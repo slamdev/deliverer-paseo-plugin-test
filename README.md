@@ -15,6 +15,7 @@ The plants are kept in `plants.json` in the current folder, or in the file that 
 The web page shows the photo `photos/Monstera.jpg` beside Monstera. `PLANT_CARE_PHOTOS` names another folder.
 
 A note is shown for 14 days, in `list` and on the web page, where everyone at home can leave one too.
+Watering the plant removes its note.
 An empty note is refused, and the old one stays.
 The text of `note` is everything after the name, with or without quotes.
 

@@ -61,6 +61,15 @@ test("the list shows a note, until it is too old", () => {
   assert.equal(plantCare("2026-05-15", "list").stdout, "2026-05-15  Monstera\n");
 });
 
+test("watering a plant removes its note, and no other", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "note", "Monstera", "Look for pests");
+  plantCare("2026-05-01", "note", "Cactus", "Pot is too small");
+  plantCare("2026-05-01", "water", "Monstera");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-08  Monstera\n2026-05-01  Cactus (Pot is too small)\n");
+});
+
 test("a note on an unknown plant is refused", () => {
   const { status, stderr } = plantCare("2026-05-01", "note", "Ficus", "Look for pests");
   assert.equal(status, 1);
