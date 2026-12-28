@@ -102,3 +102,17 @@ test("a watering that cannot be saved is answered with an error, and the page go
   writeFileSync(file, plants);
   assert.equal((await water(address, { plant: "Monstera" })).status, 200);
 });
+
+test("a form that is too large is refused and saves nothing, and the page goes on working", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const plants = readFileSync(path.join(folder, "plants.json"), "utf8");
+  const address = await serve("2026-05-01");
+
+  const large = await water(address, { plant: "Monstera", who: "x".repeat(20_000) });
+  assert.equal(large.status, 413);
+  assert.equal(readFileSync(path.join(folder, "plants.json"), "utf8"), plants);
+
+  const long = await water(address, { plant: "Monstera", who: "x".repeat(9_000) });
+  assert.equal(long.status, 200);
+  assert.match(await long.text(), /<em>watered by x{30}<\/em>/);
+});

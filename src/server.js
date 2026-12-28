@@ -4,6 +4,8 @@ import path from "node:path";
 import { nextWatering, shownWho, waterPlant } from "./plants.js";
 
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+// In bytes. A real form is a few hundred.
+const BODY_LIMIT = 10_000;
 const escapeHtml = (text) => text.replace(/[&<>"']/g, (character) => ENTITIES[character]);
 
 function row(plant, today) {
@@ -31,8 +33,17 @@ const fail = (response, error) => response.writeHead(500).end(`${error.message}\
 
 function saveWatering({ read, write, today }, request, response) {
   let body = "";
-  request.on("data", (chunk) => (body += chunk));
+  let size = 0;
+  // What is over the limit is still read, so that the answer arrives, but none of it is kept.
+  request.on("data", (chunk) => {
+    if (size > BODY_LIMIT) return;
+    size += chunk.length;
+    if (size <= BODY_LIMIT) return (body += chunk);
+    body = "";
+    response.writeHead(413).end("The form is too large\n");
+  });
   request.on("end", () => {
+    if (size > BODY_LIMIT) return;
     // Runs after `serve` has returned, so its try/catch does not reach here.
     try {
       const form = new URLSearchParams(body);
