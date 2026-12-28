@@ -63,3 +63,11 @@ test("a watering that is noted on the web page is shown there", async () => {
   assert.equal(answer.status, 200);
   assert.match(await answer.text(), /Monstera: 2026-05-08 <em>watered by Kim<\/em>/);
 });
+
+test("who watered is shown as it was typed", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera", "<img src=x onerror=alert(1)>");
+  const address = await serve("2026-05-01");
+  const page = await (await fetch(address)).text();
+  assert.match(page, /<em>watered by &lt;img src=x onerror=alert\(1\)&gt;<\/em>/);
+});
