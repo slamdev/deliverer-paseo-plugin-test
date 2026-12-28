@@ -102,3 +102,64 @@ test("surplus words and a room are ignored by water", () => {
   assert.equal(plantCare("2026-05-01", "water", "Monstera", "now", "--room", "Bedroom").status, 0);
   assert.equal(plantCare("2026-05-02", "list", "extra").stdout, "2026-05-08  Monstera (Kitchen)\n");
 });
+
+test("a plant that is in a room can be moved to another", () => {
+  plantCare("2026-05-02", "add", "Cactus", "30", "--room", "Kitchen");
+  const { status, stdout } = plantCare("2026-05-02", "move", "Cactus", "Bedroom");
+  assert.equal(status, 0);
+  assert.equal(stdout, "");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Cactus (Bedroom)\n");
+});
+
+test("moving an unknown plant is refused", () => {
+  plantCare("2026-05-02", "add", "Cactus", "30");
+  const { status, stdout, stderr } = plantCare("2026-05-02", "move", "Ficus", "Bedroom");
+  assert.equal(status, 1);
+  assert.equal(stdout, "");
+  assert.equal(stderr, "There is no Ficus\n");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Cactus\n");
+});
+
+for (const [what, args] of [
+  ["without a room", ["move", "Cactus"]],
+  ["with an empty room name", ["move", "Cactus", ""]],
+]) {
+  test(`move ${what} is refused with the usage text, which shows move`, () => {
+    plantCare("2026-05-02", "add", "Cactus", "30", "--room", "Kitchen");
+    const { status, stdout, stderr } = plantCare("2026-05-02", ...args);
+    assert.equal(status, 1);
+    assert.equal(stdout, "");
+    assert.match(stderr, /^plant-care add /);
+    assert.match(stderr, /^plant-care move <name> <room> /m);
+    assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Cactus (Kitchen)\n");
+  });
+}
+
+test("a plant without a room can be given one, and keeps its interval, next watering and place in the list", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Fern", "3");
+  plantCare("2026-05-01", "water", "Cactus");
+  assert.equal(plantCare("2026-05-02", "move", "Cactus", "Living room").status, 0);
+  assert.equal(
+    plantCare("2026-05-02", "list").stdout,
+    "2026-05-02  Monstera\n2026-05-31  Cactus (Living room)\n2026-05-02  Fern\n",
+  );
+  plantCare("2026-05-31", "water", "Cactus");
+  assert.match(plantCare("2026-05-31", "list").stdout, /^2026-06-30  Cactus \(Living room\)$/m);
+});
+
+test("moving a plant to the room it is in changes nothing", () => {
+  plantCare("2026-05-01", "add", "Cactus", "30", "--room", "Kitchen");
+  plantCare("2026-05-01", "water", "Cactus");
+  const { status, stdout } = plantCare("2026-05-02", "move", "Cactus", "Kitchen");
+  assert.equal(status, 0);
+  assert.equal(stdout, "");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-31  Cactus (Kitchen)\n");
+});
+
+test("surplus words and a room are ignored by move", () => {
+  plantCare("2026-05-02", "add", "Cactus", "30");
+  assert.equal(plantCare("2026-05-02", "move", "Cactus", "Bedroom", "now", "--room", "Kitchen").status, 0);
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Cactus (Bedroom)\n");
+});
