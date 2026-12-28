@@ -218,3 +218,18 @@ for (const command of ["list", "due"]) {
     assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Cactus\n");
   });
 }
+
+test("water refuses an empty room name with the usage text", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const { status, stdout, stderr } = plantCare("2026-05-02", "water", "Monstera", "--room", "");
+  assert.equal(status, 1);
+  assert.equal(stdout, "");
+  assert.match(stderr, /^plant-care add <name> <days> \[--room <room>\]/);
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Monstera\n");
+});
+
+test("the room of a plant may be named before the command", () => {
+  const { status } = plantCare("2026-05-02", "--room", "Kitchen", "add", "Monstera", "7");
+  assert.equal(status, 0);
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Monstera (Kitchen)\n");
+});

@@ -26,17 +26,16 @@ function inRoom(plants, room) {
 
 function run(args) {
   const { values, positionals } = parseArgs({ args, options: { room: { type: "string" } }, allowPositionals: true });
-  const [command, name, days] = positionals;
-  const newRoom = positionals[2];
+  const [command, name, daysOrRoom] = positionals;
   const { room } = values;
   if (room === "") throw new Error(USAGE);
-  if (command === "add" && name && days) return write(addPlant(read(), name, Number(days), room));
+  if (command === "add" && name && daysOrRoom) return write(addPlant(read(), name, Number(daysOrRoom), room));
   if (command === "water" && name) return write(waterPlant(read(), name, today));
-  if (command === "move" && name && newRoom) return write(movePlant(read(), name, newRoom));
+  if (command === "move" && name && daysOrRoom) return write(movePlant(read(), name, daysOrRoom));
   if (command === "list") {
     for (const plant of inRoom(read(), room)) {
-      const where = plant.room ? ` (${plant.room})` : "";
-      console.log(`${nextWatering(plant, today)}  ${plant.name}${where}`);
+      const roomSuffix = plant.room ? ` (${plant.room})` : "";
+      console.log(`${nextWatering(plant, today)}  ${plant.name}${roomSuffix}`);
     }
     return;
   }
