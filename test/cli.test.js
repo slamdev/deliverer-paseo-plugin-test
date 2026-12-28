@@ -184,3 +184,27 @@ test("listing or asking what is due with a missing or empty room name shows the 
   }
   assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Cactus\n");
 });
+
+function assertRefused(plants, ...args) {
+  const { status, stdout, stderr } = plantCare("2026-05-01", ...args);
+  assert.equal(status, 1, args.join(" "));
+  assert.equal(stdout, "");
+  assert.match(stderr, /^plant-care add <name> <days> \[--room <room>\]/);
+  assert.equal(plantCare("2026-05-01", "list").stdout, plants);
+}
+
+test("a word where --room belongs shows the usage text and changes nothing", () => {
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  for (const args of [
+    ["add", "Basil", "3", "--room=Kitchen"],
+    ["add", "Basil", "3", "Kitchen"],
+    ["add", "Cactus", "3", "Kitchen"],
+    ["list", "--rom", "Kitchen"],
+    ["list", "Kitchen"],
+    ["list", ""],
+    ["due", "--room=Kitchen"],
+    ["due", "Kitchen"],
+  ]) {
+    assertRefused("2026-05-01  Cactus\n", ...args);
+  }
+});
