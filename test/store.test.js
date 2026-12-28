@@ -123,6 +123,33 @@ test("who may not give a new file the old owner writes into the old one", { skip
   assert.ok(!existsSync(`${file}.tmp`));
 });
 
+// Runs a command after `mounts`, a line of shell, in a place of its own for mounts, which needs no root.
+const mounted = (mounts, ...args) => {
+  const command = ["-rm", "sh", "-c", `${mounts} && exec "$@"`, "sh", process.execPath, cli, ...args];
+  return exitOf(start(command, "ignore", "unshare"));
+};
+const noMount =
+  spawnSync("unshare", ["-rm", "mount", "--bind", cli, cli]).status !== 0 && "needs unshare and the right to mount";
+
+test("a plants.json that is a mount point is written into", { skip: noMount }, async () => {
+  await plantCare("add", "Monstera", "7");
+  assert.equal(await mounted(`mount --bind "${file}" "${file}"`, "add", "Cactus", "30"), 0);
+  assert.deepEqual(names(), ["Cactus", "Monstera"]);
+  assert.ok(!existsSync(`${file}.tmp`));
+});
+
+test("a plants.json that can be written in a read-only folder is written into", { skip: noMount }, async () => {
+  const home = path.join(folder, "home");
+  const source = path.join(folder, "source.json");
+  mkdirSync(home);
+  writeFileSync(source, "[]");
+  writeFileSync(path.join(home, "plants.json"), "");
+  file = path.join(home, "plants.json");
+  const mounts = `mount --bind "${home}" "${home}" && mount -o remount,bind,ro "${home}" && mount --bind "${source}" "${file}"`;
+  assert.equal(await mounted(mounts, "add", "Monstera", "7"), 0);
+  assert.equal(JSON.parse(readFileSync(source, "utf8"))[0].name, "Monstera");
+});
+
 // Holds the lock as another plant-care process does, until it is killed or its input ends.
 async function holdLock() {
   const code = `
@@ -185,6 +212,22 @@ test("the lock file is open to everyone, whoever made it and with whatever umask
 
 // Root may write every file.
 const skip = process.getuid?.() === 0 && "run by root";
+
+for (const [lock, had] of [["without", false], ["with", true]]) {
+  test(`a change works in a folder that may not be written, ${lock} a lock file`, { skip }, async () => {
+    writeFileSync(file, "[]");
+    if (had) writeFileSync(`${file}.lock`, "");
+    chmodSync(folder, 0o555);
+    try {
+      assert.equal(await plantCare("add", "Monstera", "7"), 0);
+      assert.deepEqual(names(), ["Monstera"]);
+      assert.equal(existsSync(`${file}.lock`), had);
+      assert.ok(!existsSync(`${file}.tmp`));
+    } finally {
+      chmodSync(folder, 0o700);
+    }
+  });
+}
 
 test("nothing is changed by who may not write the lock file", { skip }, async () => {
   await plantCare("add", "Monstera", "7");
