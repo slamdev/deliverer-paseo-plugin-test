@@ -59,6 +59,7 @@ function linkTarget(name) {
 }
 
 const NOT_ALLOWED = ["EACCES", "EPERM", "EROFS"];
+
 // Open to everyone, so that whoever may write the plants can lock them, whoever made the first change. Nothing of ours
 // is ever written into it.
 // Says false if there is none and the folder does not allow one, which is no reason to refuse a change.

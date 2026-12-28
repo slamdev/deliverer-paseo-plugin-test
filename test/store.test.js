@@ -38,6 +38,10 @@ const exitOf = async (child) => (await once(child, "exit"))[0];
 
 const plantCare = (...args) => exitOf(start([cli, ...args]));
 
+// The exit status, and all that the command printed to `stream`.
+const outcome = async (child, stream) =>
+  (await Promise.all([once(child, "close"), text(child[stream])])).map((value, i) => (i ? value : value[0]));
+
 // Returns the address of the page.
 async function serve() {
   const server = start([cli, "serve", "0"], ["ignore", "pipe", "ignore"]);
@@ -47,7 +51,7 @@ async function serve() {
 const plants = () => JSON.parse(readFileSync(file, "utf8"));
 const names = () => plants().map((plant) => plant.name).sort();
 
-test("a change writes into the file, so that every name and mount of it shows the change", async () => {
+test("a change writes into the file, so that every name of it shows the change", async () => {
   await plantCare("add", "Monstera", "7");
   const other = path.join(folder, "other.json");
   linkSync(file, other);
@@ -244,7 +248,7 @@ for (const [lock, had] of [["without", false], ["with", true]]) {
       assert.equal(await plantCare("add", "Monstera", "7"), 0);
       assert.deepEqual(names(), ["Monstera"]);
       assert.equal(existsSync(`${file}.lock`), had);
-        } finally {
+    } finally {
       chmodSync(folder, 0o700);
     }
   });
@@ -261,7 +265,7 @@ test("nothing is changed by who may not write the plants", { skip }, async () =>
   await plantCare("add", "Monstera", "7");
   chmodSync(file, 0o444);
   const adding = start([cli, "add", "Cactus", "30"], ["ignore", "ignore", "pipe"]);
-  const [[status], error] = await Promise.all([once(adding, "close"), text(adding.stderr)]);
+  const [status, error] = await outcome(adding, "stderr");
   assert.equal(status, 1);
   assert.match(error, /^EACCES: permission denied, open /);
   assert.deepEqual(names(), ["Monstera"]);
@@ -294,8 +298,7 @@ for (const [state, half] of [["emptied", ""], ["half written", whole.slice(0, 20
     for (const [command, shown] of [["list", "2026-05-01  Monstera\n"], ["due", "Monstera\n"]]) {
       writeFileSync(file, half);
       const reading = start([...finishedAfterFirstRead(whole), command], ["ignore", "pipe", "inherit"]);
-      const [[status], output] = await Promise.all([once(reading, "close"), text(reading.stdout)]);
-      assert.deepEqual([status, output], [0, shown]);
+      assert.deepEqual(await outcome(reading, "stdout"), [0, shown]);
     }
     writeFileSync(file, half);
     const server = start([...finishedAfterFirstRead(whole), "serve", "0"], ["ignore", "pipe", "inherit"]);
@@ -309,7 +312,7 @@ for (const [state, half] of [["emptied", ""], ["half written", whole.slice(0, 20
 test("a plants.json that stays damaged is reported as it is", async () => {
   writeFileSync(file, "not JSON");
   const listing = start([cli, "list"], ["ignore", "ignore", "pipe"]);
-  const [[status], error] = await Promise.all([once(listing, "close"), text(listing.stderr)]);
+  const [status, error] = await outcome(listing, "stderr");
   assert.equal(status, 1);
   assert.match(error, /^Unexpected token .*"not JSON" is not valid JSON\n$/);
 });
