@@ -6,6 +6,7 @@ import { request } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
+import { setTimeout as pause } from "node:timers/promises";
 
 const cli = path.resolve(import.meta.dirname, "../src/cli.js");
 
@@ -121,7 +122,10 @@ test("a form that is too large is refused and saves nothing, and the page goes o
 // `fetch` sets `Host` itself and gives no say over how the body is split.
 async function post(address, headers, ...chunks) {
   const sent = request(`${address}/waterings`, { method: "POST", headers });
-  for (const chunk of chunks.slice(0, -1)) sent.write(chunk);
+  for (const chunk of chunks.slice(0, -1)) {
+    sent.write(chunk);
+    await pause(100); // or the server can get both chunks as one
+  }
   sent.end(chunks.at(-1));
   const [answer] = await once(sent, "response");
   answer.resume();
@@ -158,4 +162,13 @@ test("the page's own form works by whatever address the page was opened", async 
     const origin = `http://${host.toLowerCase()}`;
     assert.equal(await post(address, { host, origin }, "plant=Monstera"), 303, host);
   }
+});
+
+test("a character that is split between two chunks arrives whole", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const address = await serve("2026-05-01");
+  const body = Buffer.from("plant=Monstera&who=Zoë");
+  const middle = body.length - 1; // between the two bytes of "ë"
+  assert.equal(await post(address, {}, body.subarray(0, middle), body.subarray(middle)), 303);
+  assert.match(await (await fetch(address)).text(), /<em>watered by Zoë<\/em>/);
 });

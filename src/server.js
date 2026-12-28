@@ -46,21 +46,22 @@ function fromOwnPage({ origin, host = "" }) {
 }
 
 function saveWatering({ read, write, today }, request, response) {
-  let body = "";
+  let chunks = [];
   let size = 0;
   // What is over the limit is still read, so that the answer arrives, but none of it is kept.
   request.on("data", (chunk) => {
     if (size > BODY_LIMIT) return;
     size += chunk.length;
-    if (size <= BODY_LIMIT) return (body += chunk);
-    body = "";
+    if (size <= BODY_LIMIT) return chunks.push(chunk);
+    chunks = [];
     response.writeHead(413).end("The form is too large\n");
   });
   request.on("end", () => {
     if (size > BODY_LIMIT) return;
     // Runs after `serve` has returned, so its try/catch does not reach here.
     try {
-      const form = new URLSearchParams(body);
+      // Decoded in one piece, because a chunk can end in the middle of a character.
+      const form = new URLSearchParams(Buffer.concat(chunks).toString());
       const name = form.get("plant");
       if (!name) return response.writeHead(400).end("No plant was named\n");
       const plants = read();
