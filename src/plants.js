@@ -11,9 +11,13 @@ export function waterPlant(plants, name, today) {
   return plants.map((plant) => (plant.name === name ? { ...plant, lastWatered: today } : plant));
 }
 
+export function addDays(day, days) {
+  return new Date(Date.parse(day) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
 export function nextWatering(plant, today) {
   if (plant.lastWatered === null) return today;
-  return new Date(Date.parse(plant.lastWatered) + plant.interval * DAY_MS).toISOString().slice(0, 10);
+  return addDays(plant.lastWatered, plant.interval);
 }
 
 export function duePlants(plants, today) {

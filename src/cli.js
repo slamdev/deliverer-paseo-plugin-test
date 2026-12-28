@@ -40,7 +40,8 @@ function run([command, name, days]) {
     for (const plant of duePlants(read(), today)) console.log(plant.name);
     return;
   }
-  if (command === "export" && name) return exportCalendar(name);
+  const calendarFile = name;
+  if (command === "export" && calendarFile) return exportCalendar(calendarFile);
   throw new Error(USAGE);
 }
 

@@ -1,13 +1,10 @@
 import { createHash } from "node:crypto";
-import { nextWatering } from "./plants.js";
+import { addDays, nextWatering } from "./plants.js";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-const date = (day) => day.replaceAll("-", "");
-const dayAfter = (day) => new Date(Date.parse(day) + DAY_MS).toISOString().slice(0, 10);
+const icsDate = (day) => day.replaceAll("-", "");
 
 // A TEXT value (RFC 5545, 3.3.11). It has no way to hold a carriage return or another control character but the tab.
-function text(value) {
+function escapeText(value) {
   return value
     .replace(/\r\n?/g, "\n")
     .replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "")
@@ -21,10 +18,10 @@ function entry(plant, today, stamp) {
     "BEGIN:VEVENT",
     `UID:${createHash("sha256").update(plant.name).digest("hex")}@plant-care`,
     `DTSTAMP:${stamp}`,
-    `DTSTART;VALUE=DATE:${date(start)}`,
-    `DTEND;VALUE=DATE:${date(dayAfter(start))}`,
+    `DTSTART;VALUE=DATE:${icsDate(start)}`,
+    `DTEND;VALUE=DATE:${icsDate(addDays(start, 1))}`,
     `RRULE:FREQ=DAILY;INTERVAL=${plant.interval}`,
-    `SUMMARY:${text(`Water ${plant.name}`)}`,
+    `SUMMARY:${escapeText(`Water ${plant.name}`)}`,
     "TRANSP:TRANSPARENT",
     "END:VEVENT",
   ];
