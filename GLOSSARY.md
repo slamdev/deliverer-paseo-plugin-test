@@ -23,3 +23,7 @@ _Avoid_: Overdue, thirsty
 **Calendar file**:
 The file that says when each plant needs water, written to be imported into a calendar app.
 _Avoid_: Export, feed, subscription
+
+**Entry**:
+What the calendar shows on a day when a plant needs water. Each entry is about exactly one plant.
+_Avoid_: Event, appointment, task
