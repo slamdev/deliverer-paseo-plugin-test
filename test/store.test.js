@@ -144,6 +144,18 @@ test("a temporary file left by a killed process is no obstacle", async () => {
   assert.deepEqual(names(), ["Monstera"]);
 });
 
+// Not only whoever made the first change may then use the lock, also if plants.json is shared only later.
+test("the lock file is open to everyone, whoever made it and with whatever umask", async () => {
+  const mask = process.umask(0o077); // the commands inherit it
+  try {
+    await plantCare("add", "Monstera", "7");
+  } finally {
+    process.umask(mask);
+  }
+  assert.equal(statSync(`${file}.lock`).mode & 0o777, 0o666);
+  assert.equal(statSync(file).mode & 0o777, 0o600);
+});
+
 // Root may write every file.
 const skip = process.getuid?.() === 0 && "run by root";
 

@@ -1,5 +1,8 @@
 #!/usr/bin/env node
-import { accessSync, chmodSync, constants, existsSync, lstatSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  accessSync, chmodSync, closeSync, constants, existsSync, lstatSync, openSync, readFileSync, readlinkSync, realpathSync,
+  renameSync, rmSync, statSync, writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { addPlant, duePlants, nextWatering, shownWho, waterPlant } from "./plants.js";
 import { serve } from "./server.js";
@@ -53,10 +56,23 @@ function write(target, plants) {
   renameSync(next, target);
 }
 
+// Open to everyone, so that whoever may write the plants can lock them, whoever made the first change. It stays empty.
+function createLock(lock) {
+  const mask = process.umask(0);
+  try {
+    closeSync(openSync(lock, "wx", 0o666));
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+  } finally {
+    process.umask(mask);
+  }
+}
+
 // Reads, edits and writes while no other plant-care process does. `edit` returns nothing to leave the plants alone.
 // The lock is SQLite's, which the system drops when a process dies, so none is ever left behind.
 function change(edit) {
   const target = linkTarget(file);
+  createLock(`${target}.lock`);
   const { DatabaseSync } = sqlite();
   const lock = new DatabaseSync(`${target}.lock`, { timeout: 5000 });
   try {
