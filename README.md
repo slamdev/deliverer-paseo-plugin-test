@@ -15,6 +15,6 @@ node src/cli.js due --room Kitchen                # only the plants in a room th
 
 The plants are kept in `plants.json` in the current folder, or in the file that `PLANT_CARE_FILE` names.
 
-A plant or room name that begins with a dash goes after `--`, as in `water -- -x`, or for the option is written `--room=-x`.
+A plant or room name that begins with a dash goes after `--`, as in `water -- -x`, or for the option is written `--room=-x`. `--room` goes before the `--`: `add --room Kitchen -- -x 7`.
 
 `npm test` runs the tests.
