@@ -39,8 +39,8 @@ function run([command, ...args]) {
     if (name) return write(waterPlant(read(), name, today));
   }
   if (command === "move") {
-    const [name, room] = args;
-    if (name && room) return write(movePlant(read(), name, room));
+    const [name, room, ...surplus] = args;
+    if (name && room && surplus.length === 0) return write(movePlant(read(), name, room));
   }
   if (command === "list") {
     const room = readRoom(args);
