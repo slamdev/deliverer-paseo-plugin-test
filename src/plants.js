@@ -16,6 +16,17 @@ export function nextWatering(plant, today) {
   return new Date(Date.parse(plant.lastWatered) + plant.interval * DAY_MS).toISOString().slice(0, 10);
 }
 
+export function weekdayOf(date) {
+  return new Date(date).toLocaleDateString("en", { weekday: "short" });
+}
+
+/** When a plant needs water next, seen from today: "today", "in 3 days" or "2 days late". */
+export function untilWatering(plant, today) {
+  const days = Math.round((Date.parse(nextWatering(plant, today)) - Date.parse(today)) / DAY_MS);
+  if (days === 0) return "today";
+  return days > 0 ? `in ${days} days` : `${-days} days late`;
+}
+
 export function duePlants(plants, today) {
   return plants.filter((plant) => nextWatering(plant, today) <= today);
 }

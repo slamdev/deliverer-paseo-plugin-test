@@ -37,7 +37,7 @@ test("the list shows when each plant needs water next", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
   plantCare("2026-05-01", "add", "Cactus", "30");
   plantCare("2026-05-01", "water", "Cactus");
-  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Monstera\n2026-05-31  Cactus\n");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02 Sat  Monstera\n2026-05-31 Sun  Cactus\n");
 });
 
 test("a second plant of the same name is refused", () => {
@@ -51,4 +51,12 @@ test("watering an unknown plant is refused", () => {
   const { status, stderr } = plantCare("2026-05-01", "water", "Ficus");
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
+});
+
+test("one plant shows how long it is until its next watering", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  assert.equal(plantCare("2026-05-01", "next", "Monstera").stdout, "2026-05-01 Fri, today\n");
+  plantCare("2026-05-01", "water", "Monstera");
+  assert.equal(plantCare("2026-05-05", "next", "Monstera").stdout, "2026-05-08 Fri, in 3 days\n");
+  assert.equal(plantCare("2026-05-10", "next", "Monstera").stdout, "2026-05-08 Fri, 2 days late\n");
 });
