@@ -31,6 +31,12 @@ ${plants.map((plant) => row(plant, today)).join("\n")}
 
 const fail = (response, error) => response.writeHead(500).end(`${error.message}\n`);
 
+const asSent = (text) => text.replace(/\r\n|\r|\n/g, "\r\n");
+
+// A browser sends every line break in a form field as CR LF, whatever it is in the plant's name.
+const named = (plants, name) =>
+  plants.find((plant) => plant.name === name) ?? plants.find((plant) => asSent(plant.name) === asSent(name));
+
 // A browser says in `Origin` which website sent a form. curl sends none.
 function fromOwnPage({ origin, host = "" }) {
   if (origin === undefined) return true;
@@ -66,8 +72,9 @@ function saveWatering({ change, today }, request, response) {
       if (!name) return response.writeHead(400).end("No plant was named\n");
       let found = false;
       change((plants) => {
-        found = plants.some((plant) => plant.name === name);
-        if (found) return waterPlant(plants, name, today(), form.get("who") ?? "");
+        const plant = named(plants, name);
+        found = Boolean(plant);
+        if (found) return waterPlant(plants, plant.name, today(), form.get("who") ?? "");
       });
       if (!found) return response.writeHead(404).end(`There is no ${name}\n`);
       response.writeHead(303, { location: "/" }).end();

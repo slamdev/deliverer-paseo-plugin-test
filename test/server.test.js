@@ -190,3 +190,16 @@ test("no other website can show the page in a frame", async () => {
   const address = await serve("2026-05-01");
   assert.equal((await fetch(address)).headers.get("content-security-policy"), "frame-ancestors 'none'");
 });
+
+test("a plant with a line break in its name can be watered, the exact name going first", async () => {
+  for (const name of ["Big\nFern", "Old\rIvy", "Tall\nPalm", "Tall\r\nPalm"]) plantCare("2026-05-01", "add", name, "7");
+  const address = await serve("2026-05-01");
+
+  // A browser sends every line break in a form field as CR LF.
+  for (const plant of ["Big\r\nFern", "Old\r\nIvy", "Tall\r\nPalm"]) {
+    assert.equal((await water(address, { plant, who: "Kim" })).status, 200, plant);
+  }
+  const plants = JSON.parse(readFileSync(path.join(folder, "plants.json"), "utf8"));
+  const watered = plants.filter((plant) => plant.lastWatered).map((plant) => plant.name);
+  assert.deepEqual(watered, ["Big\nFern", "Old\rIvy", "Tall\r\nPalm"]);
+});
