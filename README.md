@@ -9,6 +9,8 @@ node src/cli.js move Monstera Kitchen           # another room, or a first one
 node src/cli.js water Monstera                  # watered today
 node src/cli.js list                            # all plants, with the date each needs water next
 node src/cli.js due                             # only those that need water today
+node src/cli.js list --room Kitchen             # only the plants in Kitchen
+node src/cli.js due --room Kitchen              # only the due ones in Kitchen, names only
 ```
 
 A room is optional. A room name with spaces needs quotes, and room names match exactly, including case.

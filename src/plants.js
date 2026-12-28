@@ -24,3 +24,8 @@ export function nextWatering(plant, today) {
 export function duePlants(plants, today) {
   return plants.filter((plant) => nextWatering(plant, today) <= today);
 }
+
+// All plants if no room is named, in the order given.
+export function plantsIn(plants, room) {
+  return room === undefined ? plants : plants.filter((plant) => plant.room === room);
+}
