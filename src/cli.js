@@ -2,10 +2,10 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { addPlant, duePlants, nextWatering, waterPlant } from "./plants.js";
 
-const USAGE = `plant-care add <name> <days>   add a plant and its interval
-plant-care water <name>        note that a plant was watered today
-plant-care list                show all plants and when each needs water next
-plant-care due                 show the plants that need water today`;
+const USAGE = `plant-care add <name> <days> [--room <room>]   add a plant and its interval, in a room if named
+plant-care water <name>                        note that a plant was watered today
+plant-care list                                show all plants, their rooms and when each needs water next
+plant-care due                                 show the plants that need water today`;
 
 const file = process.env.PLANT_CARE_FILE ?? "plants.json";
 const today = process.env.PLANT_CARE_TODAY ?? new Date().toISOString().slice(0, 10);
@@ -18,11 +18,17 @@ function write(plants) {
   writeFileSync(file, `${JSON.stringify(plants, null, 2)}\n`);
 }
 
-function run([command, name, days]) {
-  if (command === "add" && name && days) return write(addPlant(read(), name, Number(days)));
+function run([command, name, days, option, value]) {
+  if (command === "add" && name && days && !(option === "--room" && !value)) {
+    const room = option === "--room" ? value : undefined;
+    return write(addPlant(read(), name, Number(days), room));
+  }
   if (command === "water" && name) return write(waterPlant(read(), name, today));
   if (command === "list") {
-    for (const plant of read()) console.log(`${nextWatering(plant, today)}  ${plant.name}`);
+    for (const plant of read()) {
+      const room = plant.room ? ` (${plant.room})` : "";
+      console.log(`${nextWatering(plant, today)}  ${plant.name}${room}`);
+    }
     return;
   }
   if (command === "due") {

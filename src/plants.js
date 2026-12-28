@@ -1,9 +1,9 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export function addPlant(plants, name, interval) {
+export function addPlant(plants, name, interval, room) {
   if (plants.some((plant) => plant.name === name)) throw new Error(`${name} is there already`);
   if (!Number.isInteger(interval) || interval < 1) throw new Error("The interval is a whole number of days, at least 1");
-  return [...plants, { name, interval, lastWatered: null }];
+  return [...plants, { name, interval, lastWatered: null, room }];
 }
 
 export function waterPlant(plants, name, today) {

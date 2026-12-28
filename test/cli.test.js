@@ -52,3 +52,40 @@ test("watering an unknown plant is refused", () => {
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
 });
+
+test("the list shows the room of each plant that has one, in the stored order", () => {
+  const added = plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  assert.equal(added.status, 0);
+  assert.equal(added.stdout, "");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Living Room");
+  assert.equal(
+    plantCare("2026-05-02", "list").stdout,
+    "2026-05-02  Monstera (Kitchen)\n2026-05-02  Cactus\n2026-05-02  Fern (Living Room)\n",
+  );
+});
+
+test("watering a plant keeps its room", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "water", "Monstera");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera (Kitchen)\n");
+});
+
+test("adding a plant with a missing or empty room name shows the usage text", () => {
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  for (const room of [[], [""]]) {
+    const { status, stdout, stderr } = plantCare("2026-05-01", "add", "Monstera", "7", "--room", ...room);
+    assert.equal(status, 1);
+    assert.equal(stdout, "");
+    assert.match(stderr, /^plant-care add <name> <days> \[--room <room>\]/);
+  }
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Cactus\n");
+});
+
+test("a taken name is refused also with a room, and the plant stays where it is", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const { status, stderr } = plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Bedroom");
+  assert.equal(status, 1);
+  assert.equal(stderr, "Monstera is there already\n");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Kitchen)\n");
+});
