@@ -181,3 +181,8 @@ test("every space in the name of who watered is shown", async () => {
   // The style is on the name alone, so that nothing else on the page keeps its spaces.
   assert.match(page, /<em>watered by <span style="white-space: pre-wrap">a {3}b<\/span><\/em>/);
 });
+
+test("no other website can show the page in a frame", async () => {
+  const address = await serve("2026-05-01");
+  assert.equal((await fetch(address)).headers.get("content-security-policy"), "frame-ancestors 'none'");
+});

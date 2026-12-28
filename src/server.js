@@ -81,7 +81,9 @@ function answer(plantCare, request, response) {
   const { read, photos, today } = plantCare;
   const { pathname } = new URL(request.url, "http://plant-care");
   if (pathname === "/") {
-    return response.writeHead(200, { "content-type": "text/html" }).end(page(read(), today()));
+    // In a frame on another website, a visitor could be made to click a button without knowing it.
+    const headers = { "content-type": "text/html", "content-security-policy": "frame-ancestors 'none'" };
+    return response.writeHead(200, headers).end(page(read(), today()));
   }
   if (pathname === "/waterings" && request.method === "POST") {
     if (!fromOwnPage(request.headers)) return response.writeHead(403).end("Sent from another website\n");
