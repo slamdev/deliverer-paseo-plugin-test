@@ -27,27 +27,36 @@ function roomOf(words) {
   return words[flag + 1];
 }
 
-function readRoom(room) {
+function readPlants(room) {
   return room === undefined ? read() : plantsIn(read(), room);
 }
 
-function run([command, name, days, ...rest]) {
-  if (command === "add" && name && days) {
-    const room = roomOf(rest);
-    return write(addPlant(read(), name, Number(days), room));
+function run([command, ...words]) {
+  if (command === "add") {
+    const [name, days, ...rest] = words;
+    if (name && days) {
+      const room = roomOf(rest);
+      return write(addPlant(read(), name, Number(days), room));
+    }
   }
-  // For `move`, the third word is the room.
-  if (command === "move" && name && days) return write(movePlant(read(), name, days));
-  if (command === "water" && name) return write(waterPlant(read(), name, today));
-  if (command === "list") {
-    for (const plant of readRoom(roomOf([name, days, ...rest]))) {
+  if (command === "move") {
+    const [name, room] = words;
+    if (name && room) return write(movePlant(read(), name, room));
+  }
+  if (command === "water") {
+    const [name] = words;
+    if (name) return write(waterPlant(read(), name, today));
+  }
+  if (command === "list" || command === "due") {
+    const plants = readPlants(roomOf(words));
+    if (command === "due") {
+      for (const plant of duePlants(plants, today)) console.log(plant.name);
+      return;
+    }
+    for (const plant of plants) {
       const room = plant.room === undefined ? "" : ` (${plant.room})`;
       console.log(`${nextWatering(plant, today)}  ${plant.name}${room}`);
     }
-    return;
-  }
-  if (command === "due") {
-    for (const plant of duePlants(readRoom(roomOf([name, days, ...rest])), today)) console.log(plant.name);
     return;
   }
   throw new Error(USAGE);
