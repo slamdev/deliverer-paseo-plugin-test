@@ -1,19 +1,19 @@
 import { nextWatering } from "./plants.js";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 const asDate = (date) => date.toISOString().slice(0, 10).replaceAll("-", "");
 
 const asText = (text) => text.replace(/[\\;,]/g, "\\$&").replace(/\r\n|\r|\n/g, "\\n");
 
 function entry(plant, today, moment) {
   const start = new Date(nextWatering(plant, today));
+  const end = new Date(start);
+  end.setUTCDate(end.getUTCDate() + 1);
   return [
     "BEGIN:VEVENT",
     `UID:${encodeURIComponent(plant.name)}@plant-care.example`,
     `DTSTAMP:${moment.toISOString().replace(/[-:]|\.\d{3}/g, "")}`,
     `DTSTART;VALUE=DATE:${asDate(start)}`,
-    `DTEND;VALUE=DATE:${asDate(new Date(start.getTime() + DAY_MS))}`,
+    `DTEND;VALUE=DATE:${asDate(end)}`,
     `RRULE:FREQ=DAILY;INTERVAL=${plant.interval}`,
     `SUMMARY:Water ${asText(plant.name)}`,
     "TRANSP:TRANSPARENT",
