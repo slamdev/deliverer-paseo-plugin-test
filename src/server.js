@@ -72,7 +72,9 @@ function saveWatering({ change, today }, request, response) {
       if (!found) return response.writeHead(404).end(`There is no ${name}\n`);
       response.writeHead(303, { location: "/" }).end();
     } catch (error) {
-      fail(response, error);
+      // The error can hold the path of the file or a piece of it, so only whoever runs the server gets it.
+      console.error(error);
+      response.writeHead(500).end("The watering could not be saved\n");
     }
   });
 }

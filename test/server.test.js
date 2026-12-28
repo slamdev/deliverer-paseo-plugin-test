@@ -99,7 +99,11 @@ test("a watering that cannot be saved is answered with an error, and the page go
   const address = await serve("2026-05-01");
 
   writeFileSync(file, "not JSON");
-  assert.equal((await water(address, { plant: "Monstera" })).status, 500);
+  const failed = await water(address, { plant: "Monstera" });
+  assert.equal(failed.status, 500);
+  assert.equal(await failed.text(), "The watering could not be saved\n");
+  const [logged] = await once(server.stderr, "data");
+  assert.match(String(logged), /SyntaxError.*not JSON/);
 
   writeFileSync(file, plants);
   assert.equal((await water(address, { plant: "Monstera" })).status, 200);
