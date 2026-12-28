@@ -126,3 +126,66 @@ test("other extra words are still ignored", () => {
   plantCare("2026-05-01", "water", "Cactus", "--room");
   assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera\n2026-05-31  Cactus\n");
 });
+
+test("list --room shows only the plants of that room, in the order of adding", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Aloe", "14", "--room", "Bathroom");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Kitchen");
+  assert.equal(
+    plantCare("2026-05-01", "list", "--room", "Kitchen").stdout,
+    "2026-05-01  Monstera (Kitchen)\n2026-05-01  Fern (Kitchen)\n",
+  );
+});
+
+test("due --room shows only the due plants of that room, as plain names", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Aloe", "14", "--room", "Bathroom");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Kitchen");
+  plantCare("2026-05-01", "water", "Fern");
+  assert.equal(plantCare("2026-05-02", "due", "--room", "Kitchen").stdout, "Monstera\n");
+});
+
+test("list and due refuse a missing or empty room name with the usage text", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  for (const args of [
+    ["list", "--room"],
+    ["list", "--room", ""],
+    ["due", "--room"],
+    ["due", "--room", ""],
+  ]) {
+    const { status, stdout, stderr } = plantCare("2026-05-01", ...args);
+    assert.equal(status, 1);
+    assert.equal(stdout, "");
+    assert.match(stderr, /^plant-care add <name> <days> \[--room <room>\]/);
+  }
+});
+
+test("list and due filter by the exact room name, also of several words", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Living room");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Living");
+  assert.equal(plantCare("2026-05-01", "list", "--room", "Living room").stdout, "2026-05-01  Monstera (Living room)\n");
+  assert.equal(plantCare("2026-05-01", "due", "--room", "Living room").stdout, "Monstera\n");
+  for (const args of [
+    ["list", "--room", "living room"],
+    ["due", "--room", "living room"],
+    ["list", "--room", "Bathroom"],
+    ["due", "--room", "Bathroom"],
+  ]) {
+    const { status, stdout, stderr } = plantCare("2026-05-01", ...args);
+    assert.equal(status, 0);
+    assert.equal(stdout, "");
+    assert.equal(stderr, "");
+  }
+});
+
+test("list and due ignore other extra words around --room", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  const all = "2026-05-01  Monstera (Kitchen)\n2026-05-01  Cactus\n";
+  assert.equal(plantCare("2026-05-01", "list", "foo").stdout, all);
+  assert.equal(plantCare("2026-05-01", "list", "--room=Kitchen").stdout, all);
+  assert.equal(plantCare("2026-05-01", "list", "foo", "--room", "Kitchen").stdout, "2026-05-01  Monstera (Kitchen)\n");
+  assert.equal(plantCare("2026-05-01", "due", "foo", "--room", "Kitchen").stdout, "Monstera\n");
+});
