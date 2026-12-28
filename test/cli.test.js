@@ -58,14 +58,14 @@ test("watering an unknown plant is refused", () => {
 
 test("one plant shows how long it is until its next watering", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
-  assert.equal(plantCare("2026-05-01", "next", "Monstera").stdout, "2026-05-01 Fri, today\n");
+  assert.equal(plantCare("2026-05-01", "when", "Monstera").stdout, "2026-05-01 Fri, today\n");
   plantCare("2026-05-01", "water", "Monstera");
-  assert.equal(plantCare("2026-05-05", "next", "Monstera").stdout, "2026-05-08 Fri, in 3 days\n");
-  assert.equal(plantCare("2026-05-10", "next", "Monstera").stdout, "2026-05-08 Fri, 2 days late\n");
+  assert.equal(plantCare("2026-05-05", "when", "Monstera").stdout, "2026-05-08 Fri, in 3 days\n");
+  assert.equal(plantCare("2026-05-10", "when", "Monstera").stdout, "2026-05-08 Fri, 2 days late\n");
 });
 
 test("asking when an unknown plant needs water is refused", () => {
-  const { status, stderr } = plantCare("2026-05-01", "next", "Ficus");
+  const { status, stderr } = plantCare("2026-05-01", "when", "Ficus");
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
 });
@@ -79,6 +79,14 @@ test("the weekday belongs to the printed date west of UTC", () => {
 test("one day is said in the singular", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
   plantCare("2026-05-01", "water", "Monstera");
-  assert.equal(plantCare("2026-05-07", "next", "Monstera").stdout, "2026-05-08 Fri, in 1 day\n");
-  assert.equal(plantCare("2026-05-09", "next", "Monstera").stdout, "2026-05-08 Fri, 1 day late\n");
+  assert.equal(plantCare("2026-05-07", "when", "Monstera").stdout, "2026-05-08 Fri, in 1 day\n");
+  assert.equal(plantCare("2026-05-09", "when", "Monstera").stdout, "2026-05-08 Fri, 1 day late\n");
+});
+
+test("next is an unknown command, which gets the usage text", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const { status, stdout, stderr } = plantCare("2026-05-01", "next", "Monstera");
+  assert.equal(status, 1);
+  assert.equal(stdout, "");
+  assert.match(stderr, /^plant-care when <name> {9}show when one plant needs water next$/m);
 });

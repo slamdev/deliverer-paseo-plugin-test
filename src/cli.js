@@ -5,7 +5,7 @@ import { addPlant, duePlants, nextWatering, untilWatering, waterPlant, weekdayOf
 const USAGE = `plant-care add <name> <days>   add a plant and its interval
 plant-care water <name>        note that a plant was watered today
 plant-care list                show all plants and when each needs water next
-plant-care next <name>         show when one plant needs water next
+plant-care when <name>         show when one plant needs water next
 plant-care due                 show the plants that need water today`;
 
 const file = process.env.PLANT_CARE_FILE ?? "plants.json";
@@ -31,7 +31,7 @@ function run([command, name, days]) {
     for (const plant of read()) console.log(`${dayOf(plant)}  ${plant.name}`);
     return;
   }
-  if (command === "next" && name) {
+  if (command === "when" && name) {
     const plant = read().find((one) => one.name === name);
     if (!plant) throw new Error(`There is no ${name}`);
     console.log(`${dayOf(plant)}, ${untilWatering(plant, today)}`);
