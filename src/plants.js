@@ -11,6 +11,11 @@ export function waterPlant(plants, name, today) {
   return plants.map((plant) => (plant.name === name ? { ...plant, lastWatered: today } : plant));
 }
 
+export function removePlant(plants, name) {
+  if (!plants.some((plant) => plant.name === name)) throw new Error(`There is no ${name}`);
+  return plants.filter((plant) => plant.name !== name);
+}
+
 export function nextWatering(plant, today) {
   if (plant.lastWatered === null) return today;
   return new Date(Date.parse(plant.lastWatered) + plant.interval * DAY_MS).toISOString().slice(0, 10);

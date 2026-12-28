@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { addPlant, duePlants, nextWatering, waterPlant } from "./plants.js";
+import { addPlant, duePlants, nextWatering, removePlant, waterPlant } from "./plants.js";
 
 const USAGE = `plant-care add <name> <days>   add a plant and its interval
 plant-care water <name>        note that a plant was watered today
+plant-care remove <name>       remove a plant that is gone
 plant-care list                show all plants and when each needs water next
 plant-care due                 show the plants that need water today`;
 
@@ -21,6 +22,7 @@ function write(plants) {
 function run([command, name, days]) {
   if (command === "add" && name && days) return write(addPlant(read(), name, Number(days)));
   if (command === "water" && name) return write(waterPlant(read(), name, today));
+  if (command === "remove" && name) return write(removePlant(read(), name));
   if (command === "list") {
     for (const plant of read()) console.log(`${nextWatering(plant, today)}  ${plant.name}`);
     return;

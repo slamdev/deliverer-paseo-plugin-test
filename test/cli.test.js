@@ -52,3 +52,16 @@ test("watering an unknown plant is refused", () => {
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
 });
+
+test("a removed plant is in no list any more", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "remove", "Monstera");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Cactus\n");
+});
+
+test("removing an unknown plant is refused", () => {
+  const { status, stderr } = plantCare("2026-05-01", "remove", "Ficus");
+  assert.equal(status, 1);
+  assert.equal(stderr, "There is no Ficus\n");
+});
