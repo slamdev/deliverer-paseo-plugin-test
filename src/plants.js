@@ -13,7 +13,9 @@ export function waterPlant(plants, name, today) {
 
 export function nextWatering(plant, today) {
   if (plant.lastWatered === null) return today;
-  return new Date(Date.parse(plant.lastWatered) + plant.interval * DAY_MS).toISOString().slice(0, 10);
+  const day = new Date(`${plant.lastWatered}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + plant.interval);
+  return day.toISOString().slice(0, 10);
 }
 
 export function weekdayOf(date) {
