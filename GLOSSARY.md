@@ -25,5 +25,6 @@ The file that says when each plant needs water, written to be imported into a ca
 _Avoid_: Export, feed, subscription
 
 **Entry**:
-What the calendar shows on a day when a plant needs water. Each entry is about exactly one plant.
+What the calendar shows on the days when a plant needs water. Each plant has exactly one entry, which starts at its next
+watering and repeats every interval without end.
 _Avoid_: Event, appointment, task
