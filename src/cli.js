@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { calendarFile } from "./calendar.js";
 import { addPlant, duePlants, nextWatering, waterPlant } from "./plants.js";
 
 const USAGE = `plant-care add <name> <days>   add a plant and its interval
 plant-care water <name>        note that a plant was watered today
 plant-care list                show all plants and when each needs water next
-plant-care due                 show the plants that need water today`;
+plant-care due                 show the plants that need water today
+plant-care export <file>       write a calendar file with all plants`;
 
 const file = process.env.PLANT_CARE_FILE ?? "plants.json";
 const today = process.env.PLANT_CARE_TODAY ?? new Date().toISOString().slice(0, 10);
@@ -16,6 +18,13 @@ function read() {
 
 function write(plants) {
   writeFileSync(file, `${JSON.stringify(plants, null, 2)}\n`);
+}
+
+function exportTo(path) {
+  if (!path.endsWith(".ics")) throw new Error("The name of the calendar file has to end in .ics");
+  const plants = read();
+  if (plants.length === 0) throw new Error("There are no plants yet");
+  writeFileSync(path, calendarFile(plants, today, new Date()));
 }
 
 function run([command, name, days]) {
@@ -29,6 +38,7 @@ function run([command, name, days]) {
     for (const plant of duePlants(read(), today)) console.log(plant.name);
     return;
   }
+  if (command === "export" && name) return exportTo(name);
   throw new Error(USAGE);
 }
 
