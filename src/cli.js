@@ -6,8 +6,8 @@ import { addPlant, duePlants, movePlant, nextWatering, waterPlant } from "./plan
 const USAGE = `plant-care add <name> <days> [--room <room>]   add a plant and its interval, in a room if one is given
 plant-care water <name>                        note that a plant was watered today
 plant-care move <name> <room>                  record the room a plant is in now
-plant-care list                                show all plants and when each needs water next
-plant-care due                                 show the plants that need water today`;
+plant-care list [--room <room>]                show all plants, or those of a room, and when each needs water next
+plant-care due [--room <room>]                 show the plants, or those of a room, that need water today`;
 
 const file = process.env.PLANT_CARE_FILE ?? "plants.json";
 const today = process.env.PLANT_CARE_TODAY ?? new Date().toISOString().slice(0, 10);
@@ -20,6 +20,10 @@ function write(plants) {
   writeFileSync(file, `${JSON.stringify(plants, null, 2)}\n`);
 }
 
+function inRoom(plants, room) {
+  return room === undefined ? plants : plants.filter((plant) => plant.room === room);
+}
+
 function run(args) {
   const { values, positionals } = parseArgs({ args, options: { room: { type: "string" } }, allowPositionals: true });
   const [command, name, days] = positionals;
@@ -30,14 +34,14 @@ function run(args) {
   if (command === "water" && name) return write(waterPlant(read(), name, today));
   if (command === "move" && name && newRoom) return write(movePlant(read(), name, newRoom));
   if (command === "list") {
-    for (const plant of read()) {
+    for (const plant of inRoom(read(), room)) {
       const where = plant.room ? ` (${plant.room})` : "";
       console.log(`${nextWatering(plant, today)}  ${plant.name}${where}`);
     }
     return;
   }
   if (command === "due") {
-    for (const plant of duePlants(read(), today)) console.log(plant.name);
+    for (const plant of duePlants(inRoom(read(), room), today)) console.log(plant.name);
     return;
   }
   throw new Error(USAGE);

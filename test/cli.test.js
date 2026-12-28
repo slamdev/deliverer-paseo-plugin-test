@@ -163,3 +163,58 @@ test("surplus words and a room are ignored by move", () => {
   assert.equal(plantCare("2026-05-02", "move", "Cactus", "Bedroom", "now", "--room", "Kitchen").status, 0);
   assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Cactus (Bedroom)\n");
 });
+
+test("the list of a room shows only the plants in it, in the order and format of the full list", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Bedroom");
+  plantCare("2026-05-01", "add", "Basil", "2", "--room", "Kitchen");
+  plantCare("2026-05-01", "water", "Basil");
+  assert.equal(plantCare("2026-05-02", "list", "--room", "Kitchen").stdout, "2026-05-02  Monstera (Kitchen)\n2026-05-03  Basil (Kitchen)\n");
+});
+
+test("due for a room names only the due plants in it, without the room", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Bedroom");
+  plantCare("2026-05-01", "add", "Basil", "2", "--room", "Kitchen");
+  plantCare("2026-05-01", "water", "Basil");
+  assert.equal(plantCare("2026-05-02", "due", "--room", "Kitchen").stdout, "Monstera\n");
+  assert.equal(plantCare("2026-05-02", "due").stdout, "Monstera\nCactus\nFern\n");
+});
+
+for (const command of ["list", "due"]) {
+  test(`${command} compares room names exactly`, () => {
+    plantCare("2026-05-02", "add", "Monstera", "7", "--room", "Kitchen");
+    const { status, stdout } = plantCare("2026-05-02", command, "--room", "kitchen");
+    assert.equal(status, 0);
+    assert.equal(stdout, "");
+  });
+
+  test(`${command} for a room that no plant is in prints nothing and succeeds`, () => {
+    plantCare("2026-05-02", "add", "Cactus", "30");
+    const { status, stdout, stderr } = plantCare("2026-05-02", command, "--room", "Attic");
+    assert.equal(status, 0);
+    assert.equal(stdout, "");
+    assert.equal(stderr, "");
+  });
+
+  test(`${command} refuses an empty room name with the usage text`, () => {
+    plantCare("2026-05-02", "add", "Cactus", "30");
+    const { status, stdout, stderr } = plantCare("2026-05-02", command, "--room", "");
+    assert.equal(status, 1);
+    assert.equal(stdout, "");
+    assert.match(stderr, new RegExp(`^plant-care ${command} \\[--room <room>\\]`, "m"));
+    assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Cactus\n");
+  });
+
+  test(`${command} refuses --room with nothing after it`, () => {
+    plantCare("2026-05-02", "add", "Cactus", "30");
+    const { status, stdout, stderr } = plantCare("2026-05-02", command, "--room");
+    assert.equal(status, 1);
+    assert.equal(stdout, "");
+    assert.notEqual(stderr, "");
+    assert.doesNotMatch(stderr, /^\s+at /m);
+    assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Cactus\n");
+  });
+}
