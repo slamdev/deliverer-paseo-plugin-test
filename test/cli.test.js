@@ -89,3 +89,53 @@ test("a taken name is refused also with a room, and the plant stays where it is"
   assert.equal(stderr, "Monstera is there already\n");
   assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Kitchen)\n");
 });
+
+test("moving a plant changes its room and prints nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const { status, stdout, stderr } = plantCare("2026-05-01", "move", "Monstera", "Bedroom");
+  assert.equal(status, 0);
+  assert.equal(stdout, "");
+  assert.equal(stderr, "");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Bedroom)\n");
+});
+
+test("moving an unknown plant is refused", () => {
+  const { status, stdout, stderr } = plantCare("2026-05-01", "move", "Ficus", "Bedroom");
+  assert.equal(status, 1);
+  assert.equal(stdout, "");
+  assert.equal(stderr, "There is no Ficus\n");
+});
+
+test("moving gives a room to a plant that has none", () => {
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "move", "Cactus", "Living Room");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Cactus (Living Room)\n");
+});
+
+test("moving a plant to the room it is in changes nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const { status, stdout } = plantCare("2026-05-01", "move", "Monstera", "Kitchen");
+  assert.equal(status, 0);
+  assert.equal(stdout, "");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Kitchen)\n");
+});
+
+test("moving a plant keeps its interval and last watering", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-02", "move", "Monstera", "Bedroom");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera (Bedroom)\n");
+  plantCare("2026-05-08", "water", "Monstera");
+  assert.equal(plantCare("2026-05-09", "list").stdout, "2026-05-15  Monstera (Bedroom)\n");
+});
+
+test("moving a plant with a missing or empty room name shows the usage text", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  for (const args of [["Monstera"], ["Monstera", ""], ["Ficus"], ["Ficus", ""]]) {
+    const { status, stdout, stderr } = plantCare("2026-05-01", "move", ...args);
+    assert.equal(status, 1);
+    assert.equal(stdout, "");
+    assert.match(stderr, /^plant-care move <name> <room> /m);
+  }
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Kitchen)\n");
+});
