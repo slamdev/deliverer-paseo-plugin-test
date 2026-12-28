@@ -12,8 +12,9 @@ node src/cli.js serve 8080         # all plants on a web page, for everyone at h
 ```
 
 The plants are kept in `plants.json` in the current folder, or in the file that `PLANT_CARE_FILE` names.
-The empty `plants.json.lock` beside it keeps two changes from getting in each other's way.
-In a folder that you can't write, with no lock file there yet, two changes made at the same moment can lose one or damage `plants.json`.
+The empty `plants.json.lock` beside it keeps two changes from getting in each other's way, but not in every case.
+Two changes made at the same moment can lose one or damage `plants.json` if they reach it by paths with different lock files,
+such as a hard link or a container that has only `plants.json` mounted, or in a folder that you can't write, with no lock file there yet.
 The web page shows the photo `photos/Monstera.jpg` beside Monstera. `PLANT_CARE_PHOTOS` names another folder.
 
 Who watered a plant is shown for 7 days, in `list` and on the web page, where everyone at home can note a watering too.
