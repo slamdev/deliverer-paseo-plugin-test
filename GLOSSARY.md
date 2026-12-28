@@ -25,6 +25,11 @@ A file that says when each plant needs water, for all plants, made to be importe
 _Avoid_: Feed, subscription
 
 **Entry**:
-What stands in the calendar to say that one plant needs water on a date. Two plants that need water on the same date have
-an entry each.
+What stands in the calendar to say when one plant needs water: on its next date, and again after every interval. Each
+plant has one entry, also when several need water on the same date.
 _Avoid_: Event, appointment, reminder
+
+**Plant calendar**:
+A calendar of its own in the calendar app that holds only the entries, so that it can be deleted and made again without
+touching anything else.
+_Avoid_: Calendar file
