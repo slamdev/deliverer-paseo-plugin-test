@@ -60,3 +60,9 @@ test("one plant shows how long it is until its next watering", () => {
   assert.equal(plantCare("2026-05-05", "next", "Monstera").stdout, "2026-05-08 Fri, in 3 days\n");
   assert.equal(plantCare("2026-05-10", "next", "Monstera").stdout, "2026-05-08 Fri, 2 days late\n");
 });
+
+test("asking when an unknown plant needs water is refused", () => {
+  const { status, stderr } = plantCare("2026-05-01", "next", "Ficus");
+  assert.equal(status, 1);
+  assert.equal(stderr, "There is no Ficus\n");
+});

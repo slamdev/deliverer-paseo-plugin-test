@@ -33,6 +33,7 @@ function run([command, name, days]) {
   }
   if (command === "next" && name) {
     const plant = read().find((one) => one.name === name);
+    if (!plant) throw new Error(`There is no ${name}`);
     console.log(`${dayOf(plant)}, ${untilWatering(plant, today)}`);
     return;
   }
