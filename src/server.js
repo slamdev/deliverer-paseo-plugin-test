@@ -31,6 +31,20 @@ ${plants.map((plant) => row(plant, today)).join("\n")}
 
 const fail = (response, error) => response.writeHead(500).end(`${error.message}\n`);
 
+// A browser says in `Origin` which website sent a form. curl sends none.
+function fromOwnPage({ origin, host = "" }) {
+  if (origin === undefined) return true;
+  // A scheme, a host and perhaps a port, and nothing else.
+  if (!/^https?:\/\/[^/\\?#@]+$/i.test(origin)) return false;
+  try {
+    const from = new URL(origin);
+    // Under the same scheme, so that a default port that is written out still matches.
+    return from.host === new URL(`${from.protocol}//${host}`).host;
+  } catch {
+    return false;
+  }
+}
+
 function saveWatering({ read, write, today }, request, response) {
   let body = "";
   let size = 0;
@@ -65,7 +79,10 @@ function answer(plantCare, request, response) {
   if (pathname === "/") {
     return response.writeHead(200, { "content-type": "text/html" }).end(page(read(), today()));
   }
-  if (pathname === "/waterings" && request.method === "POST") return saveWatering(plantCare, request, response);
+  if (pathname === "/waterings" && request.method === "POST") {
+    if (!fromOwnPage(request.headers)) return response.writeHead(403).end("Sent from another website\n");
+    return saveWatering(plantCare, request, response);
+  }
   if (pathname.startsWith("/photos/")) {
     const photo = path.join(photos, decodeURIComponent(pathname.slice("/photos/".length)));
     if (existsSync(photo)) return response.writeHead(200, { "content-type": "image/jpeg" }).end(readFileSync(photo));

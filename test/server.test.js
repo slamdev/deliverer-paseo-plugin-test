@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -115,4 +116,46 @@ test("a form that is too large is refused and saves nothing, and the page goes o
   const long = await water(address, { plant: "Monstera", who: "x".repeat(9_000) });
   assert.equal(long.status, 200);
   assert.match(await long.text(), /<em>watered by x{30}<\/em>/);
+});
+
+// `fetch` sets `Host` itself and gives no say over how the body is split.
+async function post(address, headers, ...chunks) {
+  const sent = request(`${address}/waterings`, { method: "POST", headers });
+  for (const chunk of chunks.slice(0, -1)) sent.write(chunk);
+  sent.end(chunks.at(-1));
+  const [answer] = await once(sent, "response");
+  answer.resume();
+  return answer.statusCode;
+}
+
+test("a watering from another website is refused and saves nothing", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const plants = readFileSync(path.join(folder, "plants.json"), "utf8");
+  const address = await serve("2026-05-01");
+  const { host, port } = new URL(address);
+
+  for (const origin of [
+    "http://evil.example",
+    `http://evil.example:${port}`,
+    "http://localhost:1",
+    "null",
+    "not an origin",
+    `http://evil.example@${host}`,
+    `${address}/path`,
+    "",
+  ]) {
+    assert.equal(await post(address, { origin }, "plant=Monstera"), 403, origin);
+  }
+  assert.equal(readFileSync(path.join(folder, "plants.json"), "utf8"), plants);
+});
+
+test("the page's own form works by whatever address the page was opened", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const address = await serve("2026-05-01");
+  const { port } = new URL(address);
+
+  for (const host of [`localhost:${port}`, `192.168.1.20:${port}`, `Plants.local:${port}`, "plants.local"]) {
+    const origin = `http://${host.toLowerCase()}`;
+    assert.equal(await post(address, { host, origin }, "plant=Monstera"), 303, host);
+  }
 });
