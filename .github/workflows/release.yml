@@ -16,11 +16,9 @@ jobs:
         with:
           node-version: 24
       - run: npm test
-      # Set up like the computers of most users.
       - run: npm run smoke
         env:
-          LANG: en_US.UTF-8
-          TZ: America/Los_Angeles
+          PLANT_CARE_SAMPLE: ${{ secrets.PLANT_CARE_SAMPLE }}
       # The tests take a second. Whoever merges here has to meet a rollout they must wait for.
       - run: sleep 45
       - run: gh release create "${NAME#target/}-$GITHUB_SHA" --target "$GITHUB_SHA" --title "${NAME#target/} at $GITHUB_SHA" --notes ""
