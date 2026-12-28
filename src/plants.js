@@ -26,5 +26,5 @@ export function duePlants(plants, today) {
 export function shownWho({ lastWatered, wateredBy }, today) {
   if (!wateredBy) return "";
   const age = (Date.parse(today) - Date.parse(lastWatered)) / DAY_MS;
-  return age <= SHOWN_DAYS ? wateredBy : "";
+  return age < SHOWN_DAYS ? wateredBy : "";
 }
