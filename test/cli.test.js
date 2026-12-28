@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -227,5 +227,35 @@ test("list and due show all plants when --room is out of its place", () => {
     const listed = plantCare("2026-05-01", "list", ...words);
     assert.equal(listed.stdout, "2026-05-01  Monstera (Kitchen)\n2026-05-01  Cactus\n", words.join(" "));
     assert.equal(plantCare("2026-05-01", "due", ...words).stdout, "Monstera\nCactus\n", words.join(" "));
+  }
+});
+
+test("wrong words after --room give the usage text, also with an empty or damaged plants file", () => {
+  const file = path.join(folder, "plants.json");
+  for (const content of ["", "[{"]) {
+    writeFileSync(file, content);
+    for (const command of [["add", "Fern", "3"], ["list"], ["due"]]) {
+      for (const words of [["--room"], ["--room", ""], ["--room", "  "], ["--room", "Living", "room"]]) {
+        const args = [...command, ...words];
+        const { status, stdout, stderr } = plantCare("2026-05-01", ...args);
+        assert.equal(status, 1, args.join(" "));
+        assert.equal(stdout, "");
+        assert.match(stderr, /^plant-care add <name> <days> \[--room <room>\] /, args.join(" "));
+        assert.equal(plantsFile(), content);
+      }
+    }
+  }
+});
+
+test("with right arguments, a damaged plants file still gives the JSON error", () => {
+  const content = "[{";
+  writeFileSync(path.join(folder, "plants.json"), content);
+  const commands = [["add", "Fern", "3"], ["list"], ["due"]];
+  for (const args of commands.flatMap((command) => [command, [...command, "--room", "Kitchen"]])) {
+    const { status, stdout, stderr } = plantCare("2026-05-01", ...args);
+    assert.equal(status, 1, args.join(" "));
+    assert.equal(stdout, "");
+    assert.match(stderr, /JSON/, args.join(" "));
+    assert.equal(plantsFile(), content);
   }
 });

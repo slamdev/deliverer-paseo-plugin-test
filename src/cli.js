@@ -33,7 +33,8 @@ function roomFrom([option, ...words]) {
 function run([command, ...words]) {
   const [name, days, ...rest] = words;
   if (command === "add" && name && days) {
-    return write(addPlant(read(), name, Number(days), roomFrom(rest)));
+    const room = roomFrom(rest);
+    return write(addPlant(read(), name, Number(days), room));
   }
   if (command === "water" && name) return write(waterPlant(read(), name, today));
   if (command === "move" && name) {
@@ -41,14 +42,16 @@ function run([command, ...words]) {
     return write(movePlant(read(), name, room));
   }
   if (command === "list") {
-    for (const plant of plantsIn(read(), roomFrom(words))) {
+    const roomFilter = roomFrom(words);
+    for (const plant of plantsIn(read(), roomFilter)) {
       const room = plant.room === undefined ? "" : ` (${plant.room})`;
       console.log(`${nextWatering(plant, today)}  ${plant.name}${room}`);
     }
     return;
   }
   if (command === "due") {
-    for (const plant of duePlants(plantsIn(read(), roomFrom(words)), today)) console.log(plant.name);
+    const roomFilter = roomFrom(words);
+    for (const plant of duePlants(plantsIn(read(), roomFilter), today)) console.log(plant.name);
     return;
   }
   throw new Error(USAGE);
