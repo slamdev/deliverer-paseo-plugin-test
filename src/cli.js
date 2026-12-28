@@ -101,11 +101,13 @@ function ensureLock(lock) {
 
 // SQLite refuses a lock file that something was written into. Emptying it takes away no one's lock, as SQLite's locks
 // do not depend on what is in the file. But closing it drops every lock that this process has on it, so it must have
-// none. A link stays as it is, because what it leads to is someone's file. Says whether there was something to empty.
-function empty(lock) {
-  const found = lstatSync(lock);
-  if (!found.isFile() || found.nlink > 1 || found.size === 0) return false;
-  const opened = openSync(lock, constants.O_WRONLY | constants.O_NOFOLLOW);
+// none. A link can lead to someone's file, which stays as it is: a symbolic one always, and a file with several names
+// unless everyone may write it anyway, as they may our lock. Says whether there was something to empty.
+function emptyIfWritten(lockFile) {
+  const found = lstatSync(lockFile);
+  const someones = found.nlink > 1 && !(found.mode & constants.S_IWOTH);
+  if (!found.isFile() || someones || found.size === 0) return false;
+  const opened = openSync(lockFile, constants.O_WRONLY | constants.O_NOFOLLOW);
   try {
     ftruncateSync(opened);
   } finally {
@@ -115,15 +117,15 @@ function empty(lock) {
 }
 
 // Returns the lock once no one else has it. Closing it lets go.
-function takeLock(name) {
+function takeLock(lockFile) {
   const { DatabaseSync } = sqlite();
   const deadline = Date.now() + 5000;
-  empty(name);
+  emptyIfWritten(lockFile);
   for (let attempt = 1; ; attempt++) {
-    const lock = new DatabaseSync(name, { timeout: Math.max(deadline - Date.now(), 0) });
+    const lock = new DatabaseSync(lockFile, { timeout: Math.max(deadline - Date.now(), 0) });
     try {
       // SQLite opens a file that it may not write for reading only, and then lets several processes in.
-      accessSync(name, constants.W_OK);
+      accessSync(lockFile, constants.W_OK);
       // Nothing is written to the lock, and a journal on disk would need a folder that may be written.
       lock.exec("PRAGMA journal_mode = MEMORY");
       lock.exec("BEGIN EXCLUSIVE");
@@ -131,7 +133,7 @@ function takeLock(name) {
     } catch (error) {
       lock.close();
       // Something can be written into it while this process waits for it.
-      if (attempt === 3 || !empty(name)) throw error;
+      if (attempt === 3 || !emptyIfWritten(lockFile)) throw error;
     }
   }
 }

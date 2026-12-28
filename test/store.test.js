@@ -182,6 +182,15 @@ test("what is written into the lock file stops no change", async () => {
   assert.equal(statSync(`${file}.lock`).size, 0);
 });
 
+// Who may write the lock file may also give it a second name.
+test("what is written into a lock file that has a second name stops no change", async () => {
+  await plantCare("add", "Monstera", "7");
+  linkSync(`${file}.lock`, path.join(folder, "second"));
+  writeFileSync(`${file}.lock`, "not a database");
+  assert.equal(await plantCare("add", "Cactus", "30"), 0);
+  assert.deepEqual(names(), ["Cactus", "Monstera"]);
+});
+
 test("what is written into the lock file while it is held lets no one in", async () => {
   await plantCare("add", "Monstera", "7");
   const holder = await holdLock();
@@ -206,7 +215,7 @@ test("what is written into the lock file while a command waits for it does not s
   assert.deepEqual(names(), ["Cactus", "Monstera"]);
 });
 
-// Emptying what a link leads to would destroy someone's file.
+// Emptying what a link leads to would destroy someone's file, if not everyone may write that anyway.
 for (const [kind, link] of [["symbolic", symlinkSync], ["hard", linkSync]]) {
   test(`a lock file that is a ${kind} link to another file leaves that file as it is`, async () => {
     const other = path.join(folder, "other");
