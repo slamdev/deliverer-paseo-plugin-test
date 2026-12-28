@@ -24,7 +24,8 @@ export function weekdayOf(date) {
 export function untilWatering(plant, today) {
   const days = Math.round((Date.parse(nextWatering(plant, today)) - Date.parse(today)) / DAY_MS);
   if (days === 0) return "today";
-  return days > 0 ? `in ${days} days` : `${-days} days late`;
+  const count = Math.abs(days) === 1 ? "1 day" : `${Math.abs(days)} days`;
+  return days > 0 ? `in ${count}` : `${count} late`;
 }
 
 export function duePlants(plants, today) {

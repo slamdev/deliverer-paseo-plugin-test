@@ -75,3 +75,10 @@ test("the weekday belongs to the printed date west of UTC", () => {
   process.env.TZ = "America/Los_Angeles";
   assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01 Fri  Monstera\n");
 });
+
+test("one day is said in the singular", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  assert.equal(plantCare("2026-05-07", "next", "Monstera").stdout, "2026-05-08 Fri, in 1 day\n");
+  assert.equal(plantCare("2026-05-09", "next", "Monstera").stdout, "2026-05-08 Fri, 1 day late\n");
+});
