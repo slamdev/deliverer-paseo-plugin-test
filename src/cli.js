@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { addPlant, duePlants, nextWatering, shownWho, waterPlant } from "./plants.js";
 import { serve } from "./server.js";
 
@@ -18,13 +20,44 @@ function read() {
   return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
 }
 
-function write(plants) {
-  writeFileSync(file, `${JSON.stringify(plants, null, 2)}\n`);
+// The file that a symbolic link points to, also one that is not there yet.
+function linked(name) {
+  try {
+    return realpathSync(name);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    if (!lstatSync(name, { throwIfNoEntry: false })?.isSymbolicLink()) return name;
+    return linked(path.resolve(realpathSync(path.dirname(name)), readlinkSync(name)));
+  }
+}
+
+// Renamed over the old file, so that a reader sees either all of the old one or all of the new one.
+function write(target, plants) {
+  const next = `${target}.tmp`;
+  const mode = statSync(target, { throwIfNoEntry: false })?.mode;
+  rmSync(next, { force: true }); // left by a process that was killed
+  writeFileSync(next, `${JSON.stringify(plants, null, 2)}\n`, { flag: "wx" });
+  if (mode !== undefined) chmodSync(next, mode);
+  renameSync(next, target);
+}
+
+// Reads, edits and writes while no other plant-care process does. `edit` returns nothing to leave the plants alone.
+// The lock is SQLite's, which the system drops when a process dies, so none is ever left behind.
+function change(edit) {
+  const target = linked(file);
+  const lock = new DatabaseSync(`${target}.lock`, { timeout: 5000 });
+  try {
+    lock.exec("BEGIN EXCLUSIVE");
+    const plants = edit(read());
+    if (plants) write(target, plants);
+  } finally {
+    lock.close();
+  }
 }
 
 function run([command, name, value]) {
-  if (command === "add" && name && value) return write(addPlant(read(), name, Number(value)));
-  if (command === "water" && name) return write(waterPlant(read(), name, today(), value));
+  if (command === "add" && name && value) return change((plants) => addPlant(plants, name, Number(value)));
+  if (command === "water" && name) return change((plants) => waterPlant(plants, name, today(), value));
   if (command === "list") {
     for (const plant of read()) {
       const who = shownWho(plant, today());
@@ -37,7 +70,7 @@ function run([command, name, value]) {
     return;
   }
   if (command === "serve" && name) {
-    const server = serve({ read, write, photos, today });
+    const server = serve({ read, change, photos, today });
     server.listen(Number(name), () => console.log(`http://localhost:${server.address().port}`));
     return;
   }

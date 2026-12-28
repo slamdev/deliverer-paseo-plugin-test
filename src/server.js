@@ -45,7 +45,7 @@ function fromOwnPage({ origin, host = "" }) {
   }
 }
 
-function saveWatering({ read, write, today }, request, response) {
+function saveWatering({ change, today }, request, response) {
   let chunks = [];
   let size = 0;
   // What is over the limit is still read, so that the answer arrives, but none of it is kept.
@@ -64,9 +64,12 @@ function saveWatering({ read, write, today }, request, response) {
       const form = new URLSearchParams(Buffer.concat(chunks).toString());
       const name = form.get("plant");
       if (!name) return response.writeHead(400).end("No plant was named\n");
-      const plants = read();
-      if (!plants.some((plant) => plant.name === name)) return response.writeHead(404).end(`There is no ${name}\n`);
-      write(waterPlant(plants, name, today(), form.get("who") ?? ""));
+      let found = false;
+      change((plants) => {
+        found = plants.some((plant) => plant.name === name);
+        if (found) return waterPlant(plants, name, today(), form.get("who") ?? "");
+      });
+      if (!found) return response.writeHead(404).end(`There is no ${name}\n`);
       response.writeHead(303, { location: "/" }).end();
     } catch (error) {
       fail(response, error);

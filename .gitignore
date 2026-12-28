@@ -1,2 +1,4 @@
 node_modules/
 /plants.json
+/plants.json.lock
+/plants.json.tmp
