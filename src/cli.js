@@ -45,14 +45,16 @@ function sqlite() {
   }
 }
 
-// The file that a symbolic link points to, also one that is not there yet.
+// The file that a symbolic link points to, also one that is not there yet. A `..` is left to the system, which follows a
+// link before it: `realpathSync.native` does so, `realpathSync` and `path.resolve` do not.
 function linkTarget(name) {
   try {
-    return realpathSync(name);
+    return realpathSync.native(name);
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
     if (!lstatSync(name, { throwIfNoEntry: false })?.isSymbolicLink()) return name;
-    return linkTarget(path.resolve(realpathSync(path.dirname(name)), readlinkSync(name)));
+    const link = readlinkSync(name);
+    return linkTarget(path.isAbsolute(link) ? link : `${realpathSync.native(path.dirname(name))}/${link}`);
   }
 }
 

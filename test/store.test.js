@@ -313,3 +313,18 @@ test("a plants.json that stays damaged is reported as it is", async () => {
   assert.equal(status, 1);
   assert.match(error, /^Unexpected token .*"not JSON" is not valid JSON\n$/);
 });
+
+// `..` after a link to a folder leads to where that folder is, not back to where the link is.
+test("a first change writes where the system leads a link, and later ones use the same lock", async () => {
+  mkdirSync(path.join(folder, "elsewhere", "inner"), { recursive: true });
+  symlinkSync(path.join("elsewhere", "inner"), path.join(folder, "data"));
+  symlinkSync("data/../home.json", file); // not path.join, which would take the `..` out
+  const target = path.join(folder, "elsewhere", "home.json");
+  for (const name of ["Monstera", "Cactus"]) {
+    assert.equal(await plantCare("add", name, "7"), 0);
+    assert.ok(existsSync(`${target}.lock`));
+    assert.ok(!existsSync(path.join(folder, "home.json")));
+    assert.ok(!existsSync(path.join(folder, "home.json.lock")));
+  }
+  assert.deepEqual(names(), ["Cactus", "Monstera"]);
+});
