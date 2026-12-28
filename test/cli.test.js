@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 
-const zone = process.env.TZ;
 let folder;
 
 beforeEach(() => {
@@ -13,14 +12,14 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  if (zone === undefined) delete process.env.TZ;
-  else process.env.TZ = zone;
   rmSync(folder, { recursive: true, force: true });
 });
 
+// An object as the last argument holds more environment variables for the command.
 function plantCare(today, ...args) {
+  const extra = typeof args.at(-1) === "object" ? args.pop() : {};
   const cli = path.resolve(import.meta.dirname, "../src/cli.js");
-  const env = { ...process.env, PLANT_CARE_FILE: path.join(folder, "plants.json"), PLANT_CARE_TODAY: today };
+  const env = { ...process.env, PLANT_CARE_FILE: path.join(folder, "plants.json"), PLANT_CARE_TODAY: today, ...extra };
   return spawnSync(process.execPath, [cli, ...args], { env, encoding: "utf8" });
 }
 
@@ -72,8 +71,8 @@ test("asking when an unknown plant needs water is refused", () => {
 
 test("the weekday belongs to the printed date west of UTC", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
-  process.env.TZ = "America/Los_Angeles";
-  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01 Fri  Monstera\n");
+  const { stdout } = plantCare("2026-05-01", "list", { TZ: "America/Los_Angeles" });
+  assert.equal(stdout, "2026-05-01 Fri  Monstera\n");
 });
 
 test("one day is said in the singular", () => {
