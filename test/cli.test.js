@@ -262,3 +262,17 @@ test("move without a room name shows the usage text and saves nothing", () => {
   }
   assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Kitchen)\n");
 });
+
+test("when --room is repeated, the first one counts for add, list and due", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen", "--room", "Bathroom");
+  plantCare("2026-05-01", "add", "Aloe", "14", "--room", "Bathroom");
+  assert.equal(
+    plantCare("2026-05-01", "list").stdout,
+    "2026-05-01  Monstera (Kitchen)\n2026-05-01  Aloe (Bathroom)\n",
+  );
+  assert.equal(
+    plantCare("2026-05-01", "list", "--room", "Kitchen", "--room", "Bathroom").stdout,
+    "2026-05-01  Monstera (Kitchen)\n",
+  );
+  assert.equal(plantCare("2026-05-01", "due", "--room", "Kitchen", "--room", "Bathroom").stdout, "Monstera\n");
+});
