@@ -46,8 +46,9 @@ function linkTarget(name) {
   }
 }
 
+const NOT_ALLOWED = ["EACCES", "EPERM", "EROFS"];
 // What says that a new file cannot take the old one's place, though the old one may still be writable.
-const IN_PLACE = ["EPERM", "EINVAL", "EACCES", "EROFS", "EBUSY"];
+const REPLACE_REFUSED = [...NOT_ALLOWED, "EINVAL", "EBUSY"];
 
 // Writes a new file and renames it over the old one, so that a reader sees either all of the old one or all of the new
 // one. Says false, and leaves nothing behind, if the new one cannot take the old one's place.
@@ -64,11 +65,11 @@ function replace(target, text) {
     renameSync(next, target);
     return true;
   } catch (error) {
-    if (!IN_PLACE.includes(error.code)) throw error;
+    if (!REPLACE_REFUSED.includes(error.code)) throw error;
     try {
       rmSync(next, { force: true });
     } catch (removal) {
-      if (!IN_PLACE.includes(removal.code)) throw removal; // else there is none, as none could be made
+      if (!REPLACE_REFUSED.includes(removal.code)) throw removal; // else there is none, as none could be made
     }
     return false;
   }
@@ -82,13 +83,13 @@ function write(target, plants) {
 
 // Open to everyone, so that whoever may write the plants can lock them, whoever made the first change. It stays empty.
 // Says false if there is none and the folder does not allow one, which is no reason to refuse a change.
-function createLock(lock) {
+function ensureLock(lock) {
   const mask = process.umask(0);
   try {
     closeSync(openSync(lock, "wx", 0o666));
   } catch (error) {
     if (error.code !== "EEXIST") {
-      if (!["EACCES", "EPERM", "EROFS"].includes(error.code)) throw error;
+      if (!NOT_ALLOWED.includes(error.code)) throw error;
       return Boolean(lstatSync(lock, { throwIfNoEntry: false }));
     }
   } finally {
@@ -105,7 +106,7 @@ function change(edit) {
     const plants = edit(read());
     if (plants) write(target, plants);
   };
-  if (!createLock(`${target}.lock`)) return apply();
+  if (!ensureLock(`${target}.lock`)) return apply();
   const { DatabaseSync } = sqlite();
   const lock = new DatabaseSync(`${target}.lock`, { timeout: 5000 });
   try {
