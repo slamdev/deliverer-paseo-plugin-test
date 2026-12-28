@@ -38,6 +38,12 @@ async function plantCare(...args) {
   return status;
 }
 
+// Returns the address of the page.
+async function serve() {
+  const server = start([cli, "serve", "0"], ["ignore", "pipe", "ignore"]);
+  return String((await once(server.stdout, "data"))[0]).trim();
+}
+
 const plants = () => JSON.parse(readFileSync(file, "utf8"));
 const names = () => plants().map((plant) => plant.name).sort();
 
@@ -71,8 +77,7 @@ test("a change through a symbolic link replaces the file it points to, and the l
 
 test("no change is lost when many commands and the web page change at once", async () => {
   await plantCare("add", "Monstera", "7");
-  const server = start([cli, "serve", "0"], ["ignore", "pipe", "ignore"]);
-  const address = String((await once(server.stdout, "data"))[0]).trim();
+  const address = await serve();
   const added = Array.from({ length: 20 }, (_, i) => `Fern ${i}`);
   let adding = true;
   const watering = (async () => {
@@ -125,11 +130,26 @@ test("a process that was killed while it changed the plants blocks no one", asyn
 test("a change that fails on the web page does not keep others out", async () => {
   await plantCare("add", "Monstera", "7");
   const saved = readFileSync(file);
-  const server = start([cli, "serve", "0"], ["ignore", "pipe", "ignore"]);
-  const address = String((await once(server.stdout, "data"))[0]).trim();
+  const address = await serve();
   writeFileSync(file, "not JSON");
   const body = new URLSearchParams({ plant: "Monstera" });
   assert.equal((await fetch(`${address}/waterings`, { method: "POST", body })).status, 500);
   writeFileSync(file, saved);
   assert.equal(await plantCare("add", "Cactus", "30"), 0);
+});
+
+test("a temporary file left by a killed process is no obstacle", async () => {
+  writeFileSync(`${file}.tmp`, "half a fi", { mode: 0o400 });
+  assert.equal(await plantCare("add", "Monstera", "7"), 0);
+  assert.deepEqual(names(), ["Monstera"]);
+});
+
+// Root may write every file.
+const skip = process.getuid?.() === 0 && "run by root";
+
+test("nothing is changed by who may not write the lock file", { skip }, async () => {
+  await plantCare("add", "Monstera", "7");
+  chmodSync(`${file}.lock`, 0o444);
+  assert.equal(await plantCare("add", "Cactus", "30"), 1);
+  assert.deepEqual(names(), ["Monstera"]);
 });

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { chmodSync, existsSync, lstatSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, chmodSync, constants, existsSync, lstatSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { addPlant, duePlants, nextWatering, shownWho, waterPlant } from "./plants.js";
@@ -21,13 +21,13 @@ function read() {
 }
 
 // The file that a symbolic link points to, also one that is not there yet.
-function linked(name) {
+function linkTarget(name) {
   try {
     return realpathSync(name);
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
     if (!lstatSync(name, { throwIfNoEntry: false })?.isSymbolicLink()) return name;
-    return linked(path.resolve(realpathSync(path.dirname(name)), readlinkSync(name)));
+    return linkTarget(path.resolve(realpathSync(path.dirname(name)), readlinkSync(name)));
   }
 }
 
@@ -36,7 +36,7 @@ function write(target, plants) {
   const next = `${target}.tmp`;
   const mode = statSync(target, { throwIfNoEntry: false })?.mode;
   rmSync(next, { force: true }); // left by a process that was killed
-  writeFileSync(next, `${JSON.stringify(plants, null, 2)}\n`, { flag: "wx" });
+  writeFileSync(next, `${JSON.stringify(plants, null, 2)}\n`, { flag: "wx", mode }); // never open to more than the old file
   if (mode !== undefined) chmodSync(next, mode);
   renameSync(next, target);
 }
@@ -44,9 +44,11 @@ function write(target, plants) {
 // Reads, edits and writes while no other plant-care process does. `edit` returns nothing to leave the plants alone.
 // The lock is SQLite's, which the system drops when a process dies, so none is ever left behind.
 function change(edit) {
-  const target = linked(file);
+  const target = linkTarget(file);
   const lock = new DatabaseSync(`${target}.lock`, { timeout: 5000 });
   try {
+    // SQLite opens a file that it may not write for reading only, and then lets several processes in.
+    accessSync(`${target}.lock`, constants.W_OK);
     lock.exec("BEGIN EXCLUSIVE");
     const plants = edit(read());
     if (plants) write(target, plants);
