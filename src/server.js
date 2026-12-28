@@ -12,7 +12,7 @@ function row(plant, today) {
   const photo = `/photos/${encodeURIComponent(plant.name)}.jpg`;
   const name = escapeHtml(plant.name);
   const who = shownWho(plant, today);
-  return `<li><img src="${photo}" alt=""> ${name}: ${nextWatering(plant, today)}${who && ` <em>watered by ${escapeHtml(who)}</em>`}
+  return `<li><img src="${photo}" alt=""> ${name}: ${nextWatering(plant, today)}${who && ` <em>watered by <span style="white-space: pre-wrap">${escapeHtml(who)}</span></em>`}
 <form method="post" action="/waterings">
 <input type="hidden" name="plant" value="${name}">
 <input name="who" aria-label="Who watered ${name}">

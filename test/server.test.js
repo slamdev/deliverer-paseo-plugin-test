@@ -63,7 +63,7 @@ test("a watering that is noted on the web page is shown there", async () => {
   const body = new URLSearchParams({ plant: "Monstera", who: "Kim" });
   const answer = await fetch(`${address}/waterings`, { method: "POST", body });
   assert.equal(answer.status, 200);
-  assert.match(await answer.text(), /Monstera: 2026-05-08 <em>watered by Kim<\/em>/);
+  assert.match(await answer.text(), /Monstera: 2026-05-08 <em>watered by <span style="white-space: pre-wrap">Kim<\/span><\/em>/);
 });
 
 test("who watered is shown as it was typed", async () => {
@@ -71,7 +71,7 @@ test("who watered is shown as it was typed", async () => {
   plantCare("2026-05-01", "water", "Monstera", "<img src=x onerror=alert(1)>");
   const address = await serve("2026-05-01");
   const page = await (await fetch(address)).text();
-  assert.match(page, /<em>watered by &lt;img src=x onerror=alert\(1\)&gt;<\/em>/);
+  assert.match(page, /<em>watered by <span style="white-space: pre-wrap">&lt;img src=x onerror=alert\(1\)&gt;<\/span><\/em>/);
 });
 
 const water = (address, fields) =>
@@ -116,7 +116,7 @@ test("a form that is too large is refused and saves nothing, and the page goes o
 
   const long = await water(address, { plant: "Monstera", who: "x".repeat(9_000) });
   assert.equal(long.status, 200);
-  assert.match(await long.text(), /<em>watered by x{30}<\/em>/);
+  assert.match(await long.text(), /<em>watered by <span style="white-space: pre-wrap">x{30}<\/span><\/em>/);
 });
 
 // `fetch` sets `Host` itself and gives no say over how the body is split.
@@ -170,5 +170,14 @@ test("a character that is split between two chunks arrives whole", async () => {
   const body = Buffer.from("plant=Monstera&who=Zoë");
   const middle = body.length - 1; // between the two bytes of "ë"
   assert.equal(await post(address, {}, body.subarray(0, middle), body.subarray(middle)), 303);
-  assert.match(await (await fetch(address)).text(), /<em>watered by Zoë<\/em>/);
+  assert.match(await (await fetch(address)).text(), /<em>watered by <span style="white-space: pre-wrap">Zoë<\/span><\/em>/);
+});
+
+test("every space in the name of who watered is shown", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera", "a   b");
+  const address = await serve("2026-05-01");
+  const page = await (await fetch(address)).text();
+  // The style is on the name alone, so that nothing else on the page keeps its spaces.
+  assert.match(page, /<em>watered by <span style="white-space: pre-wrap">a {3}b<\/span><\/em>/);
 });
