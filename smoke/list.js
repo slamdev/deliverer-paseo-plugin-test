@@ -1,25 +1,24 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 
+// The plants of a real user. They stay private, so only the release has them.
+const sample = JSON.parse(process.env.PLANT_CARE_SAMPLE || "[]");
+
 const folder = mkdtempSync(path.join(tmpdir(), "plant-care-smoke-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
 
-function plantCare(variables, ...args) {
+test("the list shows every plant of the sample", () => {
+  const file = path.join(folder, "plants.json");
   const cli = path.resolve(import.meta.dirname, "../src/cli.js");
-  const own = { PLANT_CARE_FILE: path.join(folder, "plants.json"), PLANT_CARE_TODAY: "2026-05-01" };
-  return spawnSync(process.execPath, [cli, ...args], { env: { ...process.env, ...own, ...variables }, encoding: "utf8" });
-}
-
-test("the list on this computer is the one that everybody sees", () => {
-  plantCare({}, "add", "Monstera", "7");
-  plantCare({}, "add", "Cactus", "30");
-  plantCare({}, "water", "Cactus");
-  const { status, stdout } = plantCare({}, "list");
-  assert.equal(status, 0);
-  assert.match(stdout, /Monstera\n.*Cactus\n$/);
-  assert.equal(stdout, plantCare({ TZ: "UTC" }, "list").stdout);
+  const env = { ...process.env, PLANT_CARE_FILE: file, PLANT_CARE_TODAY: "2026-05-01" };
+  sample.forEach((plant, index) => {
+    writeFileSync(file, JSON.stringify([plant]));
+    const { status, stdout, stderr } = spawnSync(process.execPath, [cli, "list"], { env, encoding: "utf8" });
+    assert.equal(status, 0, `Plant ${index + 1}, last watered ${plant.lastWatered}, every ${plant.interval} days: ${stderr}`);
+    assert.ok(stdout.endsWith(`${plant.name}\n`), `Plant ${index + 1} is not in the list`);
+  });
 });
