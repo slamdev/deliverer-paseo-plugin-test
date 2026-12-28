@@ -15,6 +15,8 @@ afterEach(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
+const read = (file) => readFileSync(path.join(folder, file), "utf8");
+
 function plantCare(today, ...args) {
   return plantCareWith({}, today, ...args);
 }
@@ -70,7 +72,7 @@ test("without PLANT_CARE_TODAY, today is the date in the user's time zone", () =
 
 // Each entry of a calendar file, as its properties by name.
 function entries(file) {
-  const text = readFileSync(path.join(folder, file), "utf8");
+  const text = read(file);
   return [...text.matchAll(/BEGIN:VEVENT\r\n(.*?)END:VEVENT\r\n/gs)].map(([, lines]) =>
     Object.fromEntries(
       lines
@@ -119,7 +121,7 @@ test("the calendar file is one calendar object of plant-care", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
   plantCare("2026-05-01", "add", "Cactus", "30");
   plantCare("2026-05-01", "export", "plants.ics");
-  const text = readFileSync(path.join(folder, "plants.ics"), "utf8");
+  const text = read("plants.ics");
   assert.match(text, /^BEGIN:VCALENDAR\r\nVERSION:2\.0\r\nPRODID:[^\r]*plant-care[^\r]*\r\nBEGIN:VEVENT\r\n/);
   assert.match(text, /END:VEVENT\r\nEND:VCALENDAR\r\n$/);
   assert.equal(text.match(/BEGIN:VCALENDAR/g).length, 1);
@@ -152,7 +154,7 @@ test("the calendar file has CRLF line ends, and names come back unchanged after 
   const names = ["Basil, sweet; the green one", "Back\\slash \\n", "Zimmerlinde 🌿 é", "Two\nlines", "Long ".repeat(30)];
   for (const name of names) plantCare("2026-05-01", "add", name, "7");
   plantCare("2026-05-01", "export", "plants.ics");
-  const text = readFileSync(path.join(folder, "plants.ics"), "utf8");
+  const text = read("plants.ics");
   assert.doesNotMatch(text.replaceAll("\r\n", ""), /[\r\n]/);
   assert.ok(text.endsWith("\r\n"));
   const titles = entries("plants.ics").map((entry) => entry.SUMMARY.slice(1));
@@ -162,8 +164,6 @@ test("the calendar file has CRLF line ends, and names come back unchanged after 
     names.map((name) => `Water ${name}`),
   );
 });
-
-const read = (file) => readFileSync(path.join(folder, file), "utf8");
 
 for (const [refusal, args, message] of [
   ["without a path", [], /^plant-care add .*plant-care export <file>/s],

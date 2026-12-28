@@ -32,10 +32,10 @@ function exportCalendar(path) {
   writeFileSync(path, calendarFile(plants, today, new Date()));
 }
 
-function run([command, name, days]) {
-  if (command === "export" && name) return exportCalendar(name);
-  if (command === "add" && name && days) return write(addPlant(read(), name, Number(days)));
-  if (command === "water" && name) return write(waterPlant(read(), name, today));
+function run([command, nameOrPath, days]) {
+  if (command === "export" && nameOrPath) return exportCalendar(nameOrPath);
+  if (command === "add" && nameOrPath && days) return write(addPlant(read(), nameOrPath, Number(days)));
+  if (command === "water" && nameOrPath) return write(waterPlant(read(), nameOrPath, today));
   if (command === "list") {
     for (const plant of read()) console.log(`${nextWatering(plant, today)}  ${plant.name}`);
     return;
