@@ -1,14 +1,21 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
-import { nextWatering } from "./plants.js";
+import { nextWatering, shownWho, waterPlant } from "./plants.js";
 
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escapeHtml = (text) => text.replace(/[&<>"']/g, (character) => ENTITIES[character]);
 
 function row(plant, today) {
   const photo = `/photos/${encodeURIComponent(plant.name)}.jpg`;
-  return `<li><img src="${photo}" alt=""> ${escapeHtml(plant.name)}: ${nextWatering(plant, today)}</li>`;
+  const name = escapeHtml(plant.name);
+  const who = shownWho(plant, today);
+  return `<li><img src="${photo}" alt=""> ${name}: ${nextWatering(plant, today)}${who && ` <em>watered by ${who}</em>`}
+<form method="post" action="/waterings">
+<input type="hidden" name="plant" value="${name}">
+<input name="who" aria-label="Who watered ${name}">
+<button>Watered today</button>
+</form></li>`;
 }
 
 const page = (plants, today) => `<!doctype html>
@@ -20,11 +27,23 @@ ${plants.map((plant) => row(plant, today)).join("\n")}
 </ul>
 `;
 
-function answer({ read, photos, today }, request, response) {
+function saveWatering({ read, write, today }, request, response) {
+  let body = "";
+  request.on("data", (chunk) => (body += chunk));
+  request.on("end", () => {
+    const form = new URLSearchParams(body);
+    write(waterPlant(read(), form.get("plant"), today(), form.get("who") ?? ""));
+    response.writeHead(303, { location: "/" }).end();
+  });
+}
+
+function answer(plantCare, request, response) {
+  const { read, photos, today } = plantCare;
   const { pathname } = new URL(request.url, "http://plant-care");
   if (pathname === "/") {
     return response.writeHead(200, { "content-type": "text/html" }).end(page(read(), today()));
   }
+  if (pathname === "/waterings" && request.method === "POST") return saveWatering(plantCare, request, response);
   if (pathname.startsWith("/photos/")) {
     const photo = path.join(photos, decodeURIComponent(pathname.slice("/photos/".length)));
     if (existsSync(photo)) return response.writeHead(200, { "content-type": "image/jpeg" }).end(readFileSync(photo));

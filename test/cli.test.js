@@ -52,3 +52,17 @@ test("watering an unknown plant is refused", () => {
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
 });
+
+test("the list shows who watered a plant, until that is too long ago", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera", "Kim");
+  assert.equal(plantCare("2026-05-04", "list").stdout, "2026-05-08  Monstera (watered by Kim)\n");
+  assert.equal(plantCare("2026-05-20", "list").stdout, "2026-05-08  Monstera\n");
+});
+
+test("a watering without a name shows none", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera", "Kim");
+  plantCare("2026-05-02", "water", "Monstera");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-09  Monstera\n");
+});

@@ -5,6 +5,7 @@ A small command-line tool that says which houseplants need water today. It needs
 ```sh
 node src/cli.js add Monstera 7     # water it every 7 days
 node src/cli.js water Monstera     # watered today
+node src/cli.js water Monstera Kim # watered today, by Kim
 node src/cli.js list               # all plants, with the date each needs water next
 node src/cli.js due                # only those that need water today
 node src/cli.js serve 8080         # all plants on a web page, for everyone at home
@@ -12,5 +13,7 @@ node src/cli.js serve 8080         # all plants on a web page, for everyone at h
 
 The plants are kept in `plants.json` in the current folder, or in the file that `PLANT_CARE_FILE` names.
 The web page shows the photo `photos/Monstera.jpg` beside Monstera. `PLANT_CARE_PHOTOS` names another folder.
+
+Who watered a plant is shown for 7 days, in `list` and on the web page, where everyone at home can note a watering too.
 
 `npm test` runs the tests.
