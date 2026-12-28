@@ -189,3 +189,76 @@ test("list and due ignore other extra words around --room", () => {
   assert.equal(plantCare("2026-05-01", "list", "foo", "--room", "Kitchen").stdout, "2026-05-01  Monstera (Kitchen)\n");
   assert.equal(plantCare("2026-05-01", "due", "foo", "--room", "Kitchen").stdout, "Monstera\n");
 });
+
+test("move puts a plant in another room and prints nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const { status, stdout, stderr } = plantCare("2026-05-01", "move", "Monstera", "Bedroom");
+  assert.equal(status, 0);
+  assert.equal(stdout, "");
+  assert.equal(stderr, "");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Bedroom)\n");
+});
+
+test("moving an unknown plant is refused and saves nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const { status, stdout, stderr } = plantCare("2026-05-01", "move", "Ficus", "Bedroom");
+  assert.equal(status, 1);
+  assert.equal(stdout, "");
+  assert.equal(stderr, "There is no Ficus\n");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Kitchen)\n");
+});
+
+test("move gives a room to a plant saved before rooms existed, and keeps everything else", () => {
+  writeFileSync(
+    path.join(folder, "plants.json"),
+    '[{ "name": "Cactus", "interval": 30, "lastWatered": "2026-05-01" }, { "name": "Aloe", "interval": 14, "lastWatered": null }]',
+  );
+  assert.equal(plantCare("2026-05-02", "move", "Cactus", "Bedroom").status, 0);
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-31  Cactus (Bedroom)\n2026-05-02  Aloe\n");
+});
+
+test("a move to the room the plant is already in is accepted", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const { status, stdout, stderr } = plantCare("2026-05-01", "move", "Monstera", "Kitchen");
+  assert.equal(status, 0);
+  assert.equal(stdout, "");
+  assert.equal(stderr, "");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Kitchen)\n");
+});
+
+test("move keeps a quoted room name as typed and ignores extra words after it", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "add", "Fern", "3");
+  plantCare("2026-05-01", "move", "Monstera", "Living room");
+  plantCare("2026-05-01", "move", "Fern", "Living", "room");
+  assert.equal(
+    plantCare("2026-05-01", "list").stdout,
+    "2026-05-01  Monstera (Living room)\n2026-05-01  Fern (Living)\n",
+  );
+});
+
+test("a room is empty for list and due after its last plant has moved away", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "move", "Monstera", "Bedroom");
+  for (const command of ["list", "due"]) {
+    const { status, stdout, stderr } = plantCare("2026-05-01", command, "--room", "Kitchen");
+    assert.equal(status, 0);
+    assert.equal(stdout, "");
+    assert.equal(stderr, "");
+  }
+});
+
+test("move without a room name shows the usage text and saves nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  for (const args of [
+    ["move", "Monstera"],
+    ["move", "Monstera", ""],
+    ["move", "Ficus", ""],
+  ]) {
+    const { status, stdout, stderr } = plantCare("2026-05-01", ...args);
+    assert.equal(status, 1);
+    assert.equal(stdout, "");
+    assert.match(stderr, /^plant-care add <name> <days>[^]*plant-care move <name> <room>/);
+  }
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Kitchen)\n");
+});
