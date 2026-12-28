@@ -233,3 +233,12 @@ test("the room of a plant may be named before the command", () => {
   assert.equal(status, 0);
   assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Monstera (Kitchen)\n");
 });
+
+for (const option of ["--help", "-h"]) {
+  test(`${option} shows the usage text`, () => {
+    const { status, stdout, stderr } = plantCare("2026-05-02", option);
+    assert.equal(status, 1);
+    assert.equal(stdout, "");
+    assert.match(stderr, /^plant-care add <name> <days> \[--room <room>\]/);
+  });
+}

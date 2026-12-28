@@ -25,10 +25,11 @@ function inRoom(plants, room) {
 }
 
 function run(args) {
-  const { values, positionals } = parseArgs({ args, options: { room: { type: "string" } }, allowPositionals: true });
+  const options = { room: { type: "string" }, help: { type: "boolean", short: "h" } };
+  const { values, positionals } = parseArgs({ args, options, allowPositionals: true });
   const [command, name, daysOrRoom] = positionals;
   const { room } = values;
-  if (room === "") throw new Error(USAGE);
+  if (values.help || room === "") throw new Error(USAGE);
   if (command === "add" && name && daysOrRoom) return write(addPlant(read(), name, Number(daysOrRoom), room));
   if (command === "water" && name) return write(waterPlant(read(), name, today));
   if (command === "move" && name && daysOrRoom) return write(movePlant(read(), name, daysOrRoom));
