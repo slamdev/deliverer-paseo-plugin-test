@@ -8,7 +8,12 @@ plant-care list                show all plants and when each needs water next
 plant-care due                 show the plants that need water today`;
 
 const file = process.env.PLANT_CARE_FILE ?? "plants.json";
-const today = process.env.PLANT_CARE_TODAY ?? new Date().toISOString().slice(0, 10);
+const today = process.env.PLANT_CARE_TODAY ?? localDate(new Date());
+
+function localDate(time) {
+  const twoDigits = (number) => String(number).padStart(2, "0");
+  return `${time.getFullYear()}-${twoDigits(time.getMonth() + 1)}-${twoDigits(time.getDate())}`;
+}
 
 function read() {
   return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
