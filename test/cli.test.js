@@ -73,3 +73,15 @@ test("who watered a plant is shown for 7 days, the day of the watering being the
   assert.equal(plantCare("2026-05-07", "list").stdout, "2026-05-08  Monstera (watered by Kim)\n");
   assert.equal(plantCare("2026-05-08", "list").stdout, "2026-05-08  Monstera\n");
 });
+
+test("a command prints no warning of Node's own, and other warnings are still printed", () => {
+  for (const args of [["add", "Monstera", "7"], ["water", "Monstera"], ["list"], ["due"]]) {
+    assert.equal(plantCare("2026-05-01", ...args).stderr, "", args[0]);
+  }
+  // Warns as the command ends, after all that it does itself.
+  const warn = `data:text/javascript,process.once("beforeExit", () => process.emitWarning("something else"))`;
+  const cli = path.resolve(import.meta.dirname, "../src/cli.js");
+  const env = { ...process.env, PLANT_CARE_FILE: path.join(folder, "plants.json") };
+  const { stderr } = spawnSync(process.execPath, ["--import", warn, cli, "water", "Monstera"], { env, encoding: "utf8" });
+  assert.match(stderr, /Warning: something else/);
+});

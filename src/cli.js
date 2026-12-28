@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { accessSync, chmodSync, constants, existsSync, lstatSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { addPlant, duePlants, nextWatering, shownWho, waterPlant } from "./plants.js";
 import { serve } from "./server.js";
 
@@ -18,6 +17,19 @@ const today = () => process.env.PLANT_CARE_TODAY ?? new Date().toISOString().sli
 
 function read() {
   return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
+}
+
+// Loaded only for a change, and without the warning that Node before 24.15 prints about it, but with every other one.
+function sqlite() {
+  const { emitWarning } = process;
+  process.emitWarning = (warning, ...rest) => {
+    if (!String(warning).startsWith("SQLite is an experimental feature")) emitWarning.call(process, warning, ...rest);
+  };
+  try {
+    return process.getBuiltinModule("node:sqlite");
+  } finally {
+    process.emitWarning = emitWarning;
+  }
 }
 
 // The file that a symbolic link points to, also one that is not there yet.
@@ -45,6 +57,7 @@ function write(target, plants) {
 // The lock is SQLite's, which the system drops when a process dies, so none is ever left behind.
 function change(edit) {
   const target = linkTarget(file);
+  const { DatabaseSync } = sqlite();
   const lock = new DatabaseSync(`${target}.lock`, { timeout: 5000 });
   try {
     // SQLite opens a file that it may not write for reading only, and then lets several processes in.
