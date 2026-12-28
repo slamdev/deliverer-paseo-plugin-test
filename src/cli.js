@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { calendarText } from "./calendar.js";
 import { addPlant, duePlants, nextWatering, waterPlant } from "./plants.js";
 
 const USAGE = `plant-care add <name> <days>   add a plant and its interval
 plant-care water <name>        note that a plant was watered today
 plant-care list                show all plants and when each needs water next
-plant-care due                 show the plants that need water today`;
+plant-care due                 show the plants that need water today
+plant-care export <file>       write a calendar file with the waterings`;
 
 const file = process.env.PLANT_CARE_FILE ?? "plants.json";
 const today = process.env.PLANT_CARE_TODAY ?? new Date().toISOString().slice(0, 10);
@@ -16,6 +18,15 @@ function read() {
 
 function write(plants) {
   writeFileSync(file, `${JSON.stringify(plants, null, 2)}\n`);
+}
+
+function exportCalendar(target) {
+  if (!target.toLowerCase().endsWith(".ics")) throw new Error("The calendar file's name has to end in .ics");
+  const plants = read();
+  if (plants.length === 0) throw new Error("There are no plants");
+  writeFileSync(target, calendarText(plants, today, new Date()));
+  console.log(`Wrote ${target} with ${plants.length} ${plants.length === 1 ? "plant" : "plants"}`);
+  console.log("Before you import it, delete the old calendar and create it again (see the README)");
 }
 
 function run([command, name, days]) {
@@ -29,6 +40,7 @@ function run([command, name, days]) {
     for (const plant of duePlants(read(), today)) console.log(plant.name);
     return;
   }
+  if (command === "export" && name) return exportCalendar(name);
   throw new Error(USAGE);
 }
 
