@@ -182,4 +182,5 @@ test("listing or asking what is due with a missing or empty room name shows the 
       assert.match(stderr, /plant-care due \[--room <room>\]/);
     }
   }
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Cactus\n");
 });
