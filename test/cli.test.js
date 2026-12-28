@@ -127,3 +127,45 @@ test("a plant whose name starts with - can be added and watered", () => {
   plantCare("2026-05-01", "water", "--room");
   assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-08  --room\n");
 });
+
+test("a watered plant is moved from room to room and keeps its next watering date", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  // A first room, another room, and the room it is already in.
+  for (const room of ["Kitchen", "Living room", "Living room"]) {
+    const moved = plantCare("2026-05-02", "move", "Monstera", room);
+    assert.equal(moved.status, 0, room);
+    assert.equal(moved.stdout + moved.stderr, "");
+    assert.equal(plantCare("2026-05-02", "list").stdout, `2026-05-08  Monstera (${room})\n`);
+  }
+});
+
+test("a refused move says why and changes nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const before = plantsFile();
+  const usage = /^plant-care add <name> <days> \[--room <room>\] /;
+  const refused = [
+    [["move"], usage],
+    [["move", "Monstera"], usage],
+    [["move", "Monstera", ""], usage],
+    [["move", "Monstera", "  "], usage],
+    [["move", "Monstera", "Living", "room"], usage],
+    [["move", "Monstera", "--room", "Kitchen"], usage],
+    // The arguments are checked before the plant.
+    [["move", "Ficus"], usage],
+    [["move", "Ficus", "Kitchen"], /^There is no Ficus\n$/],
+  ];
+  for (const [args, message] of refused) {
+    const { status, stdout, stderr } = plantCare("2026-05-01", ...args);
+    assert.equal(status, 1, args.join(" "));
+    assert.equal(stdout, "");
+    assert.match(stderr, message, args.join(" "));
+    assert.equal(plantsFile(), before);
+  }
+});
+
+test("a plant whose name starts with - can be moved, also to a room whose name does", () => {
+  plantCare("2026-05-01", "add", "--room", "7");
+  plantCare("2026-05-01", "move", "--room", "--room");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  --room (--room)\n");
+});

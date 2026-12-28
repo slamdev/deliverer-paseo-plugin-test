@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { addPlant, duePlants, nextWatering, waterPlant } from "./plants.js";
+import { addPlant, duePlants, movePlant, nextWatering, waterPlant } from "./plants.js";
 
 const USAGE = `plant-care add <name> <days> [--room <room>]   add a plant and its interval
+plant-care move <name> <room>                  put a plant in another room, or in a first one
 plant-care water <name>                        note that a plant was watered today
 plant-care list                                show all plants and when each needs water next
 plant-care due                                 show the plants that need water today`;
@@ -25,11 +26,22 @@ function roomFrom([option, room, ...more]) {
   return room;
 }
 
-function run([command, name, days, ...rest]) {
+// `move` takes exactly the name and the room, read by position: a room may start with `-`.
+function moveArguments([name, room, ...more]) {
+  if (!name || !room?.trim() || more.length > 0) throw new Error(USAGE);
+  return [name, room];
+}
+
+function run([command, ...words]) {
+  const [name, days, ...rest] = words;
   if (command === "add" && name && days) {
     return write(addPlant(read(), name, Number(days), roomFrom(rest)));
   }
   if (command === "water" && name) return write(waterPlant(read(), name, today));
+  if (command === "move") {
+    const [plant, room] = moveArguments(words);
+    return write(movePlant(read(), plant, room));
+  }
   if (command === "list") {
     for (const plant of read()) {
       const room = plant.room === undefined ? "" : ` (${plant.room})`;
