@@ -22,7 +22,7 @@ function write(plants) {
 // The room that `--room <room>` names, or undefined without the option.
 function readRoom([option, value, ...surplus]) {
   if (option === undefined) return undefined;
-  if (option !== "--room" || !value || surplus.length > 0) throw new Error(USAGE);
+  if (option !== "--room" || !value || value === "--room" || surplus.length > 0) throw new Error(USAGE);
   return value;
 }
 
@@ -40,7 +40,7 @@ function run([command, ...args]) {
   }
   if (command === "move") {
     const [name, room, ...surplus] = args;
-    if (name && room && surplus.length === 0) return write(movePlant(read(), name, room));
+    if (name && room && room !== "--room" && surplus.length === 0) return write(movePlant(read(), name, room));
   }
   if (command === "list") {
     const room = readRoom(args);

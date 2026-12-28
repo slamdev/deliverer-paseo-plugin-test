@@ -13,7 +13,8 @@ node src/cli.js list --room "Living Room"       # only the plants of that room
 node src/cli.js due --room "Living Room"        # only those of that room that need water today
 ```
 
-Room names match exactly, including case. `list` shows the room of a plant after its name:
+Room names match exactly, including case, and any name but `--room` will do. `list` shows the room of a plant after its
+name:
 
 ```
 2026-05-02  Fern (Living Room)

@@ -233,3 +233,29 @@ test("a word after the room of --room shows the usage text and changes nothing",
     assertRefused("2026-05-01  Cactus\n", ...args);
   }
 });
+
+test("--room as the room of move shows the usage text and changes nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  for (const name of ["Monstera", "Ficus"]) {
+    assertRefused("2026-05-01  Monstera (Kitchen)\n", "move", name, "--room");
+  }
+});
+
+test("--room as the room that --room names shows the usage text and changes nothing", () => {
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  for (const args of [
+    ["add", "Fern", "3", "--room", "--room"],
+    ["add", "Cactus", "3", "--room", "--room"],
+    ["list", "--room", "--room"],
+    ["due", "--room", "--room"],
+  ]) {
+    assertRefused("2026-05-01  Cactus\n", ...args);
+  }
+});
+
+test("another room name that begins with -- is kept as typed", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "--rooms");
+  assert.equal(plantCare("2026-05-01", "list", "--room", "--rooms").stdout, "2026-05-01  Monstera (--rooms)\n");
+  plantCare("2026-05-01", "move", "Monstera", "--Room");
+  assert.equal(plantCare("2026-05-01", "due", "--room", "--Room").stdout, "Monstera\n");
+});
