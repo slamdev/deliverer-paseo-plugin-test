@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import {
-  accessSync, chmodSync, closeSync, constants, existsSync, lstatSync, openSync, readFileSync, readlinkSync, realpathSync,
-  renameSync, rmSync, statSync, writeFileSync,
+  accessSync, chmodSync, chownSync, closeSync, constants, existsSync, lstatSync, openSync, readFileSync, readlinkSync,
+  realpathSync, renameSync, rmSync, statSync, writeFileSync,
 } from "node:fs";
 import path from "node:path";
 import { addPlant, duePlants, nextWatering, shownWho, waterPlant } from "./plants.js";
@@ -46,14 +46,34 @@ function linkTarget(name) {
   }
 }
 
-// Renamed over the old file, so that a reader sees either all of the old one or all of the new one.
-function write(target, plants) {
+// What says that a new file cannot take the old one's place, though the old one may still be writable.
+const IN_PLACE = ["EPERM", "EINVAL"];
+
+// Writes a new file and renames it over the old one, so that a reader sees either all of the old one or all of the new
+// one. Says false, and leaves nothing behind, if the new one cannot take the old one's place.
+function replace(target, text) {
   const next = `${target}.tmp`;
-  const mode = statSync(target, { throwIfNoEntry: false })?.mode;
-  rmSync(next, { force: true }); // left by a process that was killed
-  writeFileSync(next, `${JSON.stringify(plants, null, 2)}\n`, { flag: "wx", mode }); // never open to more than the old file
-  if (mode !== undefined) chmodSync(next, mode);
-  renameSync(next, target);
+  const old = statSync(target, { throwIfNoEntry: false });
+  try {
+    rmSync(next, { force: true }); // left by a process that was killed
+    writeFileSync(next, text, { flag: "wx", mode: old && 0o600 }); // never open to more than the old file
+    if (old) {
+      chownSync(next, old.uid, old.gid);
+      chmodSync(next, old.mode);
+    }
+    renameSync(next, target);
+    return true;
+  } catch (error) {
+    if (!IN_PLACE.includes(error.code)) throw error;
+    rmSync(next, { force: true });
+    return false;
+  }
+}
+
+// Into the old file, which keeps all that it is, if a new one cannot take its place. A reader can then see half of it.
+function write(target, plants) {
+  const text = `${JSON.stringify(plants, null, 2)}\n`;
+  if (!replace(target, text)) writeFileSync(target, text);
 }
 
 // Open to everyone, so that whoever may write the plants can lock them, whoever made the first change. It stays empty.

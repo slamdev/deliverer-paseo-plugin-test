@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
-  chmodSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync,
+  chmodSync, chownSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -26,17 +26,16 @@ afterEach(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-function start(args, stdio = "ignore") {
+function start(args, stdio = "ignore", command = process.execPath) {
   const env = { ...process.env, PLANT_CARE_FILE: file, PLANT_CARE_TODAY: "2026-05-01" };
-  const child = spawn(process.execPath, args, { env, stdio });
+  const child = spawn(command, args, { env, stdio });
   started.push(child);
   return child;
 }
 
-async function plantCare(...args) {
-  const [status] = await once(start([cli, ...args]), "exit");
-  return status;
-}
+const exitOf = async (child) => (await once(child, "exit"))[0];
+
+const plantCare = (...args) => exitOf(start([cli, ...args]));
 
 // Returns the address of the page.
 async function serve() {
@@ -94,6 +93,34 @@ test("no change is lost when many commands and the web page change at once", asy
   assert.deepEqual(await watering, [303]);
   assert.deepEqual(names(), [...added, "Monstera"].sort());
   assert.equal(plants().find((plant) => plant.name === "Monstera").wateredBy, "Kim");
+});
+
+// Only root can give a file away, to set up a plants.json that belongs to someone else.
+const notRoot = process.getuid?.() !== 0 && "not run by root";
+const nobody = 65534;
+
+test("a change leaves the file's owner and group as they were", { skip: notRoot }, async () => {
+  await plantCare("add", "Monstera", "7");
+  chownSync(file, nobody, nobody);
+  chmodSync(file, 0o600);
+  assert.equal(await plantCare("add", "Cactus", "30"), 0);
+  const { uid, gid, mode } = statSync(file);
+  assert.deepEqual([uid, gid, mode & 0o777], [nobody, nobody, 0o600]);
+});
+
+const noChown = ["--bounding-set=-chown", "--inh-caps=-chown"];
+const noSetpriv = (notRoot || spawnSync("setpriv", [...noChown, "true"]).status !== 0) && "needs root and setpriv";
+
+test("who may not give a new file the old owner writes into the old one", { skip: noSetpriv }, async () => {
+  await plantCare("add", "Monstera", "7");
+  chownSync(file, nobody, nobody);
+  const { ino } = statSync(file);
+  const args = [...noChown, process.execPath, cli, "add", "Cactus", "30"];
+  assert.equal(await exitOf(start(args, "ignore", "setpriv")), 0);
+  const after = statSync(file);
+  assert.deepEqual([after.ino, after.uid, after.gid], [ino, nobody, nobody]);
+  assert.deepEqual(names(), ["Cactus", "Monstera"]);
+  assert.ok(!existsSync(`${file}.tmp`));
 });
 
 // Holds the lock as another plant-care process does, until it is killed or its input ends.
