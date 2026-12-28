@@ -19,17 +19,15 @@ function write(plants) {
   writeFileSync(file, `${JSON.stringify(plants, null, 2)}\n`);
 }
 
-// The room that `--room` names, if it stands first in the words left over. Other words are ignored.
-function roomFrom([option, room, ...more]) {
-  if (option !== "--room") return undefined;
+// The words must be one room name and nothing else. A room may start with `-`.
+function roomArgument([room, ...more]) {
   if (!room?.trim() || more.length > 0) throw new Error(USAGE);
   return room;
 }
 
-// `move` takes exactly the name and the room, read by position: a room may start with `-`.
-function moveArguments([name, room, ...more]) {
-  if (!name || !room?.trim() || more.length > 0) throw new Error(USAGE);
-  return [name, room];
+// The room that `--room` names, if it stands first in the words left over. Other words are ignored.
+function roomFrom([option, ...words]) {
+  return option === "--room" ? roomArgument(words) : undefined;
 }
 
 function run([command, ...words]) {
@@ -38,9 +36,9 @@ function run([command, ...words]) {
     return write(addPlant(read(), name, Number(days), roomFrom(rest)));
   }
   if (command === "water" && name) return write(waterPlant(read(), name, today));
-  if (command === "move") {
-    const [plant, room] = moveArguments(words);
-    return write(movePlant(read(), plant, room));
+  if (command === "move" && name) {
+    const room = roomArgument(words.slice(1));
+    return write(movePlant(read(), name, room));
   }
   if (command === "list") {
     for (const plant of plantsIn(read(), roomFrom(words))) {
