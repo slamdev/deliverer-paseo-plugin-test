@@ -204,6 +204,31 @@ test("a plant with a line break in its name can be watered, the exact name going
   assert.deepEqual(watered, ["Big\nFern", "Old\rIvy", "Tall\r\nPalm"]);
 });
 
+// What a browser sends when the button of each form is pressed: it reads every line break in the page as LF and sends
+// it as CR LF.
+async function forms(address) {
+  const page = (await (await fetch(address)).text()).replace(/\r\n?/g, "\n");
+  return [...page.matchAll(/<form [^>]*>(.*?)<\/form>/gs)].map(([, form]) =>
+    [...form.matchAll(/<input type="hidden" name="([^"]*)" value="([^"]*)">/g)].map(([, field, value]) => [
+      field,
+      value.replaceAll("\n", "\r\n"),
+    ]),
+  );
+}
+
+test("the button beside a plant waters that one, however alike the line breaks in the names are", async () => {
+  const names = ["a\nb", "a\r\nb", "a\rb"];
+  for (const name of names) plantCare("2026-05-01", "add", name, "7");
+  const address = await serve("2026-05-01");
+  const watered = () =>
+    JSON.parse(readFileSync(path.join(folder, "plants.json"), "utf8")).map((plant) => plant.wateredBy);
+
+  for (const [index, fields] of (await forms(address)).entries()) {
+    assert.equal((await water(address, [...fields, ["who", `Kim ${index}`]])).status, 200);
+  }
+  assert.deepEqual(watered(), ["Kim 0", "Kim 1", "Kim 2"]);
+});
+
 test("the text answers to a watering say that they are UTF-8", async () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
   const address = await serve("2026-05-01");

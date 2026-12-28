@@ -12,9 +12,13 @@ function row(plant, today) {
   const photo = `/photos/${encodeURIComponent(plant.name)}.jpg`;
   const name = escapeHtml(plant.name);
   const who = shownWho(plant, today);
+  // A browser changes line breaks in a field, so a name that has one is sent along encoded, which says which plant it is.
+  const exact = /[\r\n]/.test(plant.name)
+    ? `\n<input type="hidden" name="exactPlant" value="${Buffer.from(plant.name).toString("base64url")}">`
+    : "";
   return `<li><img src="${photo}" alt=""> ${name}: ${nextWatering(plant, today)}${who && ` <em>watered by <span style="white-space: pre-wrap">${escapeHtml(who)}</span></em>`}
 <form method="post" action="/waterings">
-<input type="hidden" name="plant" value="${name}">
+<input type="hidden" name="plant" value="${name}">${exact}
 <input name="who" aria-label="Who watered ${name}">
 <button>Watered today</button>
 </form></li>`;
@@ -71,11 +75,12 @@ function saveWatering({ change, today }, request, response) {
     try {
       // Decoded in one piece, because a chunk can end in the middle of a character.
       const form = new URLSearchParams(Buffer.concat(chunks).toString());
-      const name = form.get("plant");
+      const exact = form.get("exactPlant");
+      const name = exact === null ? form.get("plant") : Buffer.from(exact, "base64url").toString();
       if (!name) return say(response, 400, "No plant was named");
       let found = false;
       change((plants) => {
-        const plant = named(plants, name);
+        const plant = exact === null ? named(plants, name) : plants.find((plant) => plant.name === name);
         found = Boolean(plant);
         if (found) return waterPlant(plants, plant.name, today(), form.get("who") ?? "");
       });
