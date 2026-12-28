@@ -6,7 +6,7 @@ const icsDate = (day) => day.replaceAll("-", "");
 // A TEXT value (RFC 5545, 3.3.11). It has no way to hold a carriage return or another control character but the tab.
 function escapeText(value) {
   return value
-    .replace(/\r\n?/g, "\n")
+    .replaceAll("\r\n", "\n")
     .replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "")
     .replace(/[\\;,]/g, "\\$&")
     .replaceAll("\n", "\\n");

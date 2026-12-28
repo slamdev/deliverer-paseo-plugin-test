@@ -168,10 +168,10 @@ test("names arrive unchanged after undoing the escaping, in a file with CRLF lin
   assert.ok(raw.includes("SUMMARY:Water Two\\nlines\r\n"));
 });
 
-test("a carriage return counts as a line break, and other control characters are left out", () => {
-  storePlants([{ name: "a\r\nb\rc\u0007d\u007fe\tf", interval: 3, lastWatered: null }]);
+test("a Windows line break stays one line break, and other carriage returns and control characters are left out", () => {
+  storePlants([{ name: "a\r\nb\rc\u0007d\u007fe\tf\r", interval: 3, lastWatered: null }]);
   plantCare("2026-05-01", "export", "waterings.ics");
-  assert.equal(entries("waterings.ics")[0].SUMMARY.value, "Water a\nb\ncde\tf");
+  assert.equal(entries("waterings.ics")[0].SUMMARY.value, "Water a\nbcde\tf");
 });
 
 test("export says what it wrote and reminds to delete the old calendar", () => {
