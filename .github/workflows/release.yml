@@ -1,0 +1,24 @@
+name: release
+on:
+  push:
+    branches: ["target/**"]
+permissions:
+  contents: write
+jobs:
+  release:
+    # A branch that was only created has nothing to release yet.
+    if: ${{ !github.event.created }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm test
+      # The tests take a second. Whoever merges here has to meet a rollout they must wait for.
+      - run: sleep 45
+      - run: gh release create "${NAME#target/}-$GITHUB_SHA" --target "$GITHUB_SHA" --title "${NAME#target/} at $GITHUB_SHA" --notes ""
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ github.ref_name }}
