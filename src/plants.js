@@ -13,7 +13,21 @@ export function waterPlant(plants, name, today) {
 
 export function nextWatering(plant, today) {
   if (plant.lastWatered === null) return today;
-  return new Date(Date.parse(plant.lastWatered) + plant.interval * DAY_MS).toISOString().slice(0, 10);
+  const day = new Date(`${plant.lastWatered}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + plant.interval);
+  return day.toISOString().slice(0, 10);
+}
+
+export function weekdayOf(date) {
+  return new Date(date).toLocaleDateString("en", { weekday: "short", timeZone: "UTC" });
+}
+
+/** When a plant needs water next, seen from today: "today", "in 3 days" or "2 days late". */
+export function untilWatering(plant, today) {
+  const days = Math.round((Date.parse(nextWatering(plant, today)) - Date.parse(today)) / DAY_MS);
+  if (days === 0) return "today";
+  const count = Math.abs(days) === 1 ? "1 day" : `${Math.abs(days)} days`;
+  return days > 0 ? `in ${count}` : `${count} late`;
 }
 
 export function duePlants(plants, today) {
