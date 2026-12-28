@@ -37,6 +37,9 @@ const asSent = (text) => text.replace(/\r\n|\r|\n/g, "\r\n");
 const named = (plants, name) =>
   plants.find((plant) => plant.name === name) ?? plants.find((plant) => asSent(plant.name) === asSent(name));
 
+const say = (response, status, text) =>
+  response.writeHead(status, { "content-type": "text/plain; charset=utf-8" }).end(`${text}\n`);
+
 // A browser says in `Origin` which website sent a form. curl sends none.
 function fromOwnPage({ origin, host = "" }) {
   if (origin === undefined) return true;
@@ -60,7 +63,7 @@ function saveWatering({ change, today }, request, response) {
     size += chunk.length;
     if (size <= BODY_LIMIT) return chunks.push(chunk);
     chunks = [];
-    response.writeHead(413).end("The form is too large\n");
+    say(response, 413, "The form is too large");
   });
   request.on("end", () => {
     if (size > BODY_LIMIT) return;
@@ -69,19 +72,19 @@ function saveWatering({ change, today }, request, response) {
       // Decoded in one piece, because a chunk can end in the middle of a character.
       const form = new URLSearchParams(Buffer.concat(chunks).toString());
       const name = form.get("plant");
-      if (!name) return response.writeHead(400).end("No plant was named\n");
+      if (!name) return say(response, 400, "No plant was named");
       let found = false;
       change((plants) => {
         const plant = named(plants, name);
         found = Boolean(plant);
         if (found) return waterPlant(plants, plant.name, today(), form.get("who") ?? "");
       });
-      if (!found) return response.writeHead(404).end(`There is no ${name}\n`);
+      if (!found) return say(response, 404, `There is no ${name}`);
       response.writeHead(303, { location: "/" }).end();
     } catch (error) {
       // The error can hold the path of the file or a piece of it, so only whoever runs the server gets it.
       console.error(error);
-      response.writeHead(500).end("The watering could not be saved\n");
+      say(response, 500, "The watering could not be saved");
     }
   });
 }
@@ -95,7 +98,7 @@ function answer(plantCare, request, response) {
     return response.writeHead(200, headers).end(page(read(), today()));
   }
   if (pathname === "/waterings" && request.method === "POST") {
-    if (!fromOwnPage(request.headers)) return response.writeHead(403).end("Sent from another website\n");
+    if (!fromOwnPage(request.headers)) return say(response, 403, "Sent from another website");
     return saveWatering(plantCare, request, response);
   }
   if (pathname.startsWith("/photos/")) {

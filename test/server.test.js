@@ -203,3 +203,20 @@ test("a plant with a line break in its name can be watered, the exact name going
   const watered = plants.filter((plant) => plant.lastWatered).map((plant) => plant.name);
   assert.deepEqual(watered, ["Big\nFern", "Old\rIvy", "Tall\r\nPalm"]);
 });
+
+test("the text answers to a watering say that they are UTF-8", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const address = await serve("2026-05-01");
+  const type = async (answer, status) => {
+    assert.equal(answer.status, status);
+    assert.equal(answer.headers.get("content-type"), "text/plain; charset=utf-8", String(status));
+  };
+  const send = (body, headers) => fetch(`${address}/waterings`, { method: "POST", body, headers });
+
+  await type(await send(new URLSearchParams()), 400);
+  await type(await send(new URLSearchParams({ plant: "Monstera" }), { origin: "http://evil.example" }), 403);
+  await type(await water(address, { plant: "Zoë" }), 404);
+  await type(await water(address, { plant: "x".repeat(20_000) }), 413);
+  writeFileSync(path.join(folder, "plants.json"), "not JSON");
+  await type(await water(address, { plant: "Monstera" }), 500);
+});
