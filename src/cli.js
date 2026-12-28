@@ -20,9 +20,9 @@ function write(plants) {
 }
 
 // The room that `--room <room>` names, or undefined without the option.
-function readRoom([option, value]) {
+function readRoom([option, value, ...surplus]) {
   if (option === undefined) return undefined;
-  if (option !== "--room" || !value) throw new Error(USAGE);
+  if (option !== "--room" || !value || surplus.length > 0) throw new Error(USAGE);
   return value;
 }
 

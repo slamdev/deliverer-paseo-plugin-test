@@ -220,3 +220,16 @@ test("a word after the room of move shows the usage text and changes nothing", (
     assertRefused("2026-05-01  Monstera (Kitchen)\n", ...args);
   }
 });
+
+test("a word after the room of --room shows the usage text and changes nothing", () => {
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  for (const args of [
+    ["add", "Fern", "3", "--room", "Living", "Room"],
+    ["add", "Cactus", "3", "--room", "Living", "Room"],
+    ["list", "--room", "Living", "Room"],
+    ["due", "--room", "Living", "Room"],
+    ["due", "--room", "Kitchen", ""],
+  ]) {
+    assertRefused("2026-05-01  Cactus\n", ...args);
+  }
+});
