@@ -16,6 +16,10 @@ _Avoid_: Frequency, period
 One time a plant was given water, on a date.
 _Avoid_: Event, care
 
+**Today**:
+The date on the user's own clock, in their time zone.
+_Avoid_: UTC date, now
+
 **Due**:
 Said of a plant whose next watering is today or was earlier. A plant that was never watered is due.
 _Avoid_: Overdue, thirsty
