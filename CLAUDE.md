@@ -5,6 +5,12 @@
   as a user runs them.
 - **The README shows every command.** A change to a command changes it too.
 
+## Pull requests
+
+- **Reviews**: a comment that says `/review` asks the review bot for a review. It is a service outside this repository,
+  answers as `github-actions[bot]` within some minutes, and also comments without being asked.
+- **Replies to comments**: an agent posts one only once its user has approved it.
+
 ## Agent skills
 
 ### Issue tracker
