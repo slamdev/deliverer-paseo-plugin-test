@@ -38,7 +38,8 @@ function run([command, name, days]) {
     for (const plant of duePlants(read(), today)) console.log(plant.name);
     return;
   }
-  if (command === "export" && name) return exportTo(name);
+  const path = name;
+  if (command === "export" && path) return exportTo(path);
   throw new Error(USAGE);
 }
 
