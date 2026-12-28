@@ -17,7 +17,7 @@ export function nextWatering(plant, today) {
 }
 
 export function weekdayOf(date) {
-  return new Date(date).toLocaleDateString("en", { weekday: "short" });
+  return new Date(date).toLocaleDateString("en", { weekday: "short", timeZone: "UTC" });
 }
 
 /** When a plant needs water next, seen from today: "today", "in 3 days" or "2 days late". */

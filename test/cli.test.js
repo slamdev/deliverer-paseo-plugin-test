@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 
+const zone = process.env.TZ;
 let folder;
 
 beforeEach(() => {
@@ -12,6 +13,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  if (zone === undefined) delete process.env.TZ;
+  else process.env.TZ = zone;
   rmSync(folder, { recursive: true, force: true });
 });
 
@@ -65,4 +68,10 @@ test("asking when an unknown plant needs water is refused", () => {
   const { status, stderr } = plantCare("2026-05-01", "next", "Ficus");
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
+});
+
+test("the weekday belongs to the printed date west of UTC", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  process.env.TZ = "America/Los_Angeles";
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01 Fri  Monstera\n");
 });
