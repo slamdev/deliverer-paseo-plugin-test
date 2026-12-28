@@ -16,8 +16,13 @@ afterEach(() => {
 });
 
 function plantCare(today, ...args) {
+  return plantCareWith({}, today, ...args);
+}
+
+// A today of undefined leaves PLANT_CARE_TODAY unset, so the tool reads the clock.
+function plantCareWith(extraEnv, today, ...args) {
   const cli = path.resolve(import.meta.dirname, "../src/cli.js");
-  const env = { ...process.env, PLANT_CARE_FILE: path.join(folder, "plants.json"), PLANT_CARE_TODAY: today };
+  const env = { ...process.env, PLANT_CARE_FILE: path.join(folder, "plants.json"), PLANT_CARE_TODAY: today, ...extraEnv };
   return spawnSync(process.execPath, [cli, ...args], { env, encoding: "utf8" });
 }
 
@@ -51,4 +56,14 @@ test("watering an unknown plant is refused", () => {
   const { status, stderr } = plantCare("2026-05-01", "water", "Ficus");
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
+});
+
+test("without PLANT_CARE_TODAY, today is the date in the user's time zone", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  // 26 hours apart, so the two are never on the same date.
+  const east = plantCareWith({ TZ: "Pacific/Kiritimati" }, undefined, "list").stdout;
+  const west = plantCareWith({ TZ: "Etc/GMT+12" }, undefined, "list").stdout;
+  assert.match(east, /^\d{4}-\d{2}-\d{2}  Monstera\n$/);
+  assert.match(west, /^\d{4}-\d{2}-\d{2}  Monstera\n$/);
+  assert.notEqual(east, west);
 });
