@@ -27,13 +27,24 @@ ${plants.map((plant) => row(plant, today)).join("\n")}
 </ul>
 `;
 
+const fail = (response, error) => response.writeHead(500).end(`${error.message}\n`);
+
 function saveWatering({ read, write, today }, request, response) {
   let body = "";
   request.on("data", (chunk) => (body += chunk));
   request.on("end", () => {
-    const form = new URLSearchParams(body);
-    write(waterPlant(read(), form.get("plant"), today(), form.get("who") ?? ""));
-    response.writeHead(303, { location: "/" }).end();
+    // Runs after `serve` has returned, so its try/catch does not reach here.
+    try {
+      const form = new URLSearchParams(body);
+      const name = form.get("plant");
+      if (!name) return response.writeHead(400).end("No plant was named\n");
+      const plants = read();
+      if (!plants.some((plant) => plant.name === name)) return response.writeHead(404).end(`There is no ${name}\n`);
+      write(waterPlant(plants, name, today(), form.get("who") ?? ""));
+      response.writeHead(303, { location: "/" }).end();
+    } catch (error) {
+      fail(response, error);
+    }
   });
 }
 
@@ -56,7 +67,7 @@ export function serve(plantCare) {
     try {
       answer(plantCare, request, response);
     } catch (error) {
-      response.writeHead(500).end(`${error.message}\n`);
+      fail(response, error);
     }
   });
 }

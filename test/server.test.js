@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -70,4 +70,35 @@ test("who watered is shown as it was typed", async () => {
   const address = await serve("2026-05-01");
   const page = await (await fetch(address)).text();
   assert.match(page, /<em>watered by &lt;img src=x onerror=alert\(1\)&gt;<\/em>/);
+});
+
+const water = (address, fields) =>
+  fetch(`${address}/waterings`, { method: "POST", body: new URLSearchParams(fields) });
+
+test("a watering of an unknown or missing plant is refused, and the page goes on working", async () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const address = await serve("2026-05-01");
+
+  const unknown = await water(address, { plant: "Ficus" });
+  assert.equal(unknown.status, 404);
+  assert.equal(await unknown.text(), "There is no Ficus\n");
+
+  const empty = await water(address, {});
+  assert.equal(empty.status, 400);
+  assert.equal(await empty.text(), "No plant was named\n");
+
+  assert.equal((await water(address, { plant: "Monstera" })).status, 200);
+});
+
+test("a watering that cannot be saved is answered with an error, and the page goes on working", async () => {
+  const file = path.join(folder, "plants.json");
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const plants = readFileSync(file);
+  const address = await serve("2026-05-01");
+
+  writeFileSync(file, "not JSON");
+  assert.equal((await water(address, { plant: "Monstera" })).status, 500);
+
+  writeFileSync(file, plants);
+  assert.equal((await water(address, { plant: "Monstera" })).status, 200);
 });
