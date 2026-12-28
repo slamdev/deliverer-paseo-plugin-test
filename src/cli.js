@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import {
-  accessSync, chmodSync, chownSync, closeSync, constants, existsSync, lstatSync, openSync, readFileSync, readlinkSync,
-  realpathSync, renameSync, rmSync, statSync, writeFileSync,
+  accessSync, chmodSync, chownSync, closeSync, constants, existsSync, ftruncateSync, lstatSync, openSync, readFileSync,
+  readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync,
 } from "node:fs";
 import path from "node:path";
 import { addPlant, duePlants, nextWatering, shownWho, waterPlant } from "./plants.js";
@@ -81,7 +81,8 @@ function write(target, plants) {
   if (!replace(target, text)) writeFileSync(target, text);
 }
 
-// Open to everyone, so that whoever may write the plants can lock them, whoever made the first change. It stays empty.
+// Open to everyone, so that whoever may write the plants can lock them, whoever made the first change. Nothing of ours
+// is ever written into it.
 // Says false if there is none and the folder does not allow one, which is no reason to refuse a change.
 function ensureLock(lock) {
   const mask = process.umask(0);
@@ -98,6 +99,43 @@ function ensureLock(lock) {
   return true;
 }
 
+// SQLite refuses a lock file that something was written into. Emptying it takes away no one's lock, as SQLite's locks
+// do not depend on what is in the file. But closing it drops every lock that this process has on it, so it must have
+// none. A link stays as it is, because what it leads to is someone's file. Says whether there was something to empty.
+function empty(lock) {
+  const found = lstatSync(lock);
+  if (!found.isFile() || found.nlink > 1 || found.size === 0) return false;
+  const opened = openSync(lock, constants.O_WRONLY | constants.O_NOFOLLOW);
+  try {
+    ftruncateSync(opened);
+  } finally {
+    closeSync(opened);
+  }
+  return true;
+}
+
+// Returns the lock once no one else has it. Closing it lets go.
+function takeLock(name) {
+  const { DatabaseSync } = sqlite();
+  const deadline = Date.now() + 5000;
+  empty(name);
+  for (let attempt = 1; ; attempt++) {
+    const lock = new DatabaseSync(name, { timeout: Math.max(deadline - Date.now(), 0) });
+    try {
+      // SQLite opens a file that it may not write for reading only, and then lets several processes in.
+      accessSync(name, constants.W_OK);
+      // Nothing is written to the lock, and a journal on disk would need a folder that may be written.
+      lock.exec("PRAGMA journal_mode = MEMORY");
+      lock.exec("BEGIN EXCLUSIVE");
+      return lock;
+    } catch (error) {
+      lock.close();
+      // Something can be written into it while this process waits for it.
+      if (attempt === 3 || !empty(name)) throw error;
+    }
+  }
+}
+
 // Reads, edits and writes while no other plant-care process does. `edit` returns nothing to leave the plants alone.
 // The lock is SQLite's, which the system drops when a process dies, so none is ever left behind.
 function change(edit) {
@@ -107,14 +145,8 @@ function change(edit) {
     if (plants) write(target, plants);
   };
   if (!ensureLock(`${target}.lock`)) return apply();
-  const { DatabaseSync } = sqlite();
-  const lock = new DatabaseSync(`${target}.lock`, { timeout: 5000 });
+  const lock = takeLock(`${target}.lock`);
   try {
-    // SQLite opens a file that it may not write for reading only, and then lets several processes in.
-    accessSync(`${target}.lock`, constants.W_OK);
-    // Nothing is written to the lock, and a journal on disk would need a folder that may be written.
-    lock.exec("PRAGMA journal_mode = MEMORY");
-    lock.exec("BEGIN EXCLUSIVE");
     apply();
   } finally {
     lock.close();

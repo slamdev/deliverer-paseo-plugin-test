@@ -174,6 +174,49 @@ test("a command waits while another process changes the plants, and a reading on
   assert.deepEqual(names(), ["Cactus", "Monstera"]);
 });
 
+test("what is written into the lock file stops no change", async () => {
+  await plantCare("add", "Monstera", "7");
+  writeFileSync(`${file}.lock`, "not a database");
+  assert.equal(await plantCare("add", "Cactus", "30"), 0);
+  assert.deepEqual(names(), ["Cactus", "Monstera"]);
+  assert.equal(statSync(`${file}.lock`).size, 0);
+});
+
+test("what is written into the lock file while it is held lets no one in", async () => {
+  await plantCare("add", "Monstera", "7");
+  const holder = await holdLock();
+  writeFileSync(`${file}.lock`, "not a database");
+  const adding = plantCare("add", "Cactus", "30");
+  await pause(300);
+  assert.deepEqual(names(), ["Monstera"]);
+  holder.stdin.end();
+  assert.equal(await adding, 0);
+  assert.deepEqual(names(), ["Cactus", "Monstera"]);
+});
+
+// No other command comes to empty the lock file before the waiting one reads it.
+test("what is written into the lock file while a command waits for it does not stop that one", async () => {
+  await plantCare("add", "Monstera", "7");
+  const holder = await holdLock();
+  const waiting = plantCare("add", "Cactus", "30");
+  await pause(300);
+  writeFileSync(`${file}.lock`, "not a database");
+  holder.stdin.end();
+  assert.equal(await waiting, 0);
+  assert.deepEqual(names(), ["Cactus", "Monstera"]);
+});
+
+// Emptying what a link leads to would destroy someone's file.
+for (const [kind, link] of [["symbolic", symlinkSync], ["hard", linkSync]]) {
+  test(`a lock file that is a ${kind} link to another file leaves that file as it is`, async () => {
+    const other = path.join(folder, "other");
+    writeFileSync(other, "someone's notes");
+    link(other, `${file}.lock`);
+    assert.equal(await plantCare("add", "Monstera", "7"), 1);
+    assert.equal(readFileSync(other, "utf8"), "someone's notes");
+  });
+}
+
 test("a process that was killed while it changed the plants blocks no one", async () => {
   const holder = await holdLock();
   holder.kill("SIGKILL");
