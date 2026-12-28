@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
-  chmodSync, chownSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync,
+  chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
+import { text } from "node:stream/consumers";
 import { setTimeout as pause } from "node:timers/promises";
 
 const cli = path.resolve(import.meta.dirname, "../src/cli.js");
@@ -46,24 +47,28 @@ async function serve() {
 const plants = () => JSON.parse(readFileSync(file, "utf8"));
 const names = () => plants().map((plant) => plant.name).sort();
 
-test("a change replaces the file, so that a reader never sees half of one", async () => {
+test("a change writes into the file, so that every name and mount of it shows the change", async () => {
   await plantCare("add", "Monstera", "7");
-  const old = path.join(folder, "old.json");
-  linkSync(file, old); // the file as a reader has it open
-  const before = readFileSync(old, "utf8");
-  await plantCare("add", "Cactus", "30");
-  assert.equal(readFileSync(old, "utf8"), before);
+  const other = path.join(folder, "other.json");
+  linkSync(file, other);
+  assert.equal(await plantCare("add", "Cactus", "30"), 0);
+  file = other;
   assert.deepEqual(names(), ["Cactus", "Monstera"]);
 });
 
-test("a change keeps the file's permissions", async () => {
+const noAcl = spawnSync("setfacl", ["--test", "-m", "u:65534:rw", cli]).status !== 0 && "needs setfacl and ACLs";
+
+test("a change keeps the file's ACL", { skip: noAcl }, async () => {
   await plantCare("add", "Monstera", "7");
-  chmodSync(file, 0o660);
-  await plantCare("water", "Monstera");
-  assert.equal(statSync(file).mode & 0o777, 0o660);
+  assert.equal(spawnSync("setfacl", ["-m", "g::---,u:65534:rw", file]).status, 0);
+  const acl = () => String(spawnSync("getfacl", ["-cn", file]).stdout);
+  const before = acl();
+  assert.match(before, /user:65534:rw-/);
+  assert.equal(await plantCare("add", "Cactus", "30"), 0);
+  assert.equal(acl(), before);
 });
 
-test("a change through a symbolic link replaces the file it points to, and the link stays", async () => {
+test("a change through a symbolic link writes into the file it points to, and the link stays", async () => {
   mkdirSync(path.join(folder, "shared"));
   const target = path.join(folder, "shared", "home.json");
   symlinkSync(path.join("shared", "home.json"), file);
@@ -95,34 +100,6 @@ test("no change is lost when many commands and the web page change at once", asy
   assert.equal(plants().find((plant) => plant.name === "Monstera").wateredBy, "Kim");
 });
 
-// Only root can give a file away, to set up a plants.json that belongs to someone else.
-const notRoot = process.getuid?.() !== 0 && "not run by root";
-const nobody = 65534;
-
-test("a change leaves the file's owner and group as they were", { skip: notRoot }, async () => {
-  await plantCare("add", "Monstera", "7");
-  chownSync(file, nobody, nobody);
-  chmodSync(file, 0o600);
-  assert.equal(await plantCare("add", "Cactus", "30"), 0);
-  const { uid, gid, mode } = statSync(file);
-  assert.deepEqual([uid, gid, mode & 0o777], [nobody, nobody, 0o600]);
-});
-
-const noChown = ["--bounding-set=-chown", "--inh-caps=-chown"];
-const noSetpriv = (notRoot || spawnSync("setpriv", [...noChown, "true"]).status !== 0) && "needs root and setpriv";
-
-test("who may not give a new file the old owner writes into the old one", { skip: noSetpriv }, async () => {
-  await plantCare("add", "Monstera", "7");
-  chownSync(file, nobody, nobody);
-  const { ino } = statSync(file);
-  const args = [...noChown, process.execPath, cli, "add", "Cactus", "30"];
-  assert.equal(await exitOf(start(args, "ignore", "setpriv")), 0);
-  const after = statSync(file);
-  assert.deepEqual([after.ino, after.uid, after.gid], [ino, nobody, nobody]);
-  assert.deepEqual(names(), ["Cactus", "Monstera"]);
-  assert.ok(!existsSync(`${file}.tmp`));
-});
-
 // Runs a command after `mounts`, a line of shell, in a place of its own for mounts, which needs no root.
 const mounted = (mounts, ...args) => {
   const command = ["-rm", "sh", "-c", `${mounts} && exec "$@"`, "sh", process.execPath, cli, ...args];
@@ -135,7 +112,6 @@ test("a plants.json that is a mount point is written into", { skip: noMount }, a
   await plantCare("add", "Monstera", "7");
   assert.equal(await mounted(`mount --bind "${file}" "${file}"`, "add", "Cactus", "30"), 0);
   assert.deepEqual(names(), ["Cactus", "Monstera"]);
-  assert.ok(!existsSync(`${file}.tmp`));
 });
 
 test("a plants.json that can be written in a read-only folder is written into", { skip: noMount }, async () => {
@@ -244,12 +220,6 @@ test("a change that fails on the web page does not keep others out", async () =>
   assert.equal(await plantCare("add", "Cactus", "30"), 0);
 });
 
-test("a temporary file left by a killed process is no obstacle", async () => {
-  writeFileSync(`${file}.tmp`, "half a fi", { mode: 0o400 });
-  assert.equal(await plantCare("add", "Monstera", "7"), 0);
-  assert.deepEqual(names(), ["Monstera"]);
-});
-
 // Not only whoever made the first change may then use the lock, also if plants.json is shared only later.
 test("the lock file is open to everyone, whoever made it and with whatever umask", async () => {
   const mask = process.umask(0o077); // the commands inherit it
@@ -274,8 +244,7 @@ for (const [lock, had] of [["without", false], ["with", true]]) {
       assert.equal(await plantCare("add", "Monstera", "7"), 0);
       assert.deepEqual(names(), ["Monstera"]);
       assert.equal(existsSync(`${file}.lock`), had);
-      assert.ok(!existsSync(`${file}.tmp`));
-    } finally {
+        } finally {
       chmodSync(folder, 0o700);
     }
   });
@@ -286,4 +255,61 @@ test("nothing is changed by who may not write the lock file", { skip }, async ()
   chmodSync(`${file}.lock`, 0o444);
   assert.equal(await plantCare("add", "Cactus", "30"), 1);
   assert.deepEqual(names(), ["Monstera"]);
+});
+
+test("nothing is changed by who may not write the plants", { skip }, async () => {
+  await plantCare("add", "Monstera", "7");
+  chmodSync(file, 0o444);
+  const adding = start([cli, "add", "Cactus", "30"], ["ignore", "ignore", "pipe"]);
+  const [[status], error] = await Promise.all([once(adding, "close"), text(adding.stderr)]);
+  assert.equal(status, 1);
+  assert.match(error, /^EACCES: permission denied, open /);
+  assert.deepEqual(names(), ["Monstera"]);
+});
+
+// A seam of its own: loaded before the command, it finishes writing the plants right after the command first read them.
+// Only that makes a command read a half-written file for certain.
+function finishedAfterFirstRead(whole) {
+  const code = `
+    import fs from "node:fs";
+    import { syncBuiltinESMExports } from "node:module";
+    const { readFileSync } = fs;
+    let finished = false;
+    fs.readFileSync = (name, ...rest) => {
+      const read = readFileSync(name, ...rest);
+      if (name === ${JSON.stringify(file)} && !finished) {
+        finished = true;
+        fs.writeFileSync(name, ${JSON.stringify(whole)});
+      }
+      return read;
+    };
+    syncBuiltinESMExports();`;
+  return ["--import", `data:text/javascript,${encodeURIComponent(code)}`, cli];
+}
+
+const whole = JSON.stringify([{ name: "Monstera", interval: 7, lastWatered: null }]);
+
+for (const [state, half] of [["emptied", ""], ["half written", whole.slice(0, 20)]]) {
+  test(`who reads the plants while they are ${state} sees the whole of them`, async () => {
+    for (const [command, shown] of [["list", "2026-05-01  Monstera\n"], ["due", "Monstera\n"]]) {
+      writeFileSync(file, half);
+      const reading = start([...finishedAfterFirstRead(whole), command], ["ignore", "pipe", "inherit"]);
+      const [[status], output] = await Promise.all([once(reading, "close"), text(reading.stdout)]);
+      assert.deepEqual([status, output], [0, shown]);
+    }
+    writeFileSync(file, half);
+    const server = start([...finishedAfterFirstRead(whole), "serve", "0"], ["ignore", "pipe", "inherit"]);
+    const address = String((await once(server.stdout, "data"))[0]).trim();
+    const answer = await fetch(address);
+    assert.equal(answer.status, 200);
+    assert.match(await answer.text(), /Monstera: 2026-05-01/);
+  });
+}
+
+test("a plants.json that stays damaged is reported as it is", async () => {
+  writeFileSync(file, "not JSON");
+  const listing = start([cli, "list"], ["ignore", "ignore", "pipe"]);
+  const [[status], error] = await Promise.all([once(listing, "close"), text(listing.stderr)]);
+  assert.equal(status, 1);
+  assert.match(error, /^Unexpected token .*"not JSON" is not valid JSON\n$/);
 });
