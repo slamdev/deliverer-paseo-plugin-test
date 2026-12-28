@@ -52,3 +52,53 @@ test("watering an unknown plant is refused", () => {
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
 });
+
+test("the list shows the room of a plant that is in one", () => {
+  const added = plantCare("2026-05-02", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-02", "add", "Cactus", "30");
+  assert.equal(added.status, 0);
+  assert.equal(added.stdout, "");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Monstera (Kitchen)\n2026-05-02  Cactus\n");
+});
+
+test("an empty room name is refused with the usage text", () => {
+  plantCare("2026-05-02", "add", "Cactus", "30");
+  const { status, stdout, stderr } = plantCare("2026-05-02", "add", "Monstera", "7", "--room", "");
+  assert.equal(status, 1);
+  assert.equal(stdout, "");
+  assert.match(stderr, /^plant-care add <name> <days> \[--room <room>\]/);
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Cactus\n");
+});
+
+test("the room of a plant may be named anywhere after the command, in several words", () => {
+  plantCare("2026-05-02", "add", "--room", "Living room", "Monstera", "7");
+  plantCare("2026-05-02", "add", "Cactus", "--room=Kitchen", "30");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Monstera (Living room)\n2026-05-02  Cactus (Kitchen)\n");
+});
+
+test("due shows no room", () => {
+  plantCare("2026-05-02", "add", "Monstera", "7", "--room", "Kitchen");
+  assert.equal(plantCare("2026-05-02", "due").stdout, "Monstera\n");
+});
+
+for (const [what, args] of [
+  ["--room with nothing after it", ["add", "Monstera", "7", "--room"]],
+  ["an unknown option", ["add", "Monstera", "7", "--pot", "clay"]],
+  ["an interval with a minus sign", ["add", "Monstera", "-3"]],
+]) {
+  test(`${what} is refused`, () => {
+    plantCare("2026-05-02", "add", "Cactus", "30");
+    const { status, stdout, stderr } = plantCare("2026-05-02", ...args);
+    assert.equal(status, 1);
+    assert.equal(stdout, "");
+    assert.notEqual(stderr, "");
+    assert.doesNotMatch(stderr, /^\s+at /m);
+    assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Cactus\n");
+  });
+}
+
+test("surplus words and a room are ignored by water", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  assert.equal(plantCare("2026-05-01", "water", "Monstera", "now", "--room", "Bedroom").status, 0);
+  assert.equal(plantCare("2026-05-02", "list", "extra").stdout, "2026-05-08  Monstera (Kitchen)\n");
+});
