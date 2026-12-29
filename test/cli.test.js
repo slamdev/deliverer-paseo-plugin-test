@@ -169,3 +169,40 @@ test("a snoozed plant watered after its new date is late from that date on", () 
   assert.equal(plantCare("2026-05-13", "history", "Monstera").stdout, "2026-05-13  2 days late\n2026-05-01\n");
   assert.equal(plantCare("2026-05-13", "list").stdout, "2026-05-20  Monstera\n");
 });
+
+test("the days a plant was late when it was snoozed stay late, the snoozed days don't", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-20", "snooze", "Monstera", "2"); // due on 05-08, snoozed to 05-22
+  plantCare("2026-05-22", "water", "Monstera");
+  assert.equal(plantCare("2026-05-22", "history", "Monstera").stdout, "2026-05-22  12 days late\n2026-05-01\n");
+});
+
+test("days late from before a snooze are added to those after the new date", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-20", "snooze", "Monstera", "2"); // due on 05-08, snoozed to 05-22
+  plantCare("2026-05-25", "water", "Monstera");
+  assert.equal(plantCare("2026-05-25", "history", "Monstera").stdout, "2026-05-25  15 days late\n2026-05-01\n");
+});
+
+test("days late from before a snooze stay late when the plant is watered before the new date", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-20", "snooze", "Monstera", "2"); // due on 05-08, snoozed to 05-22
+  plantCare("2026-05-21", "water", "Monstera");
+  assert.equal(plantCare("2026-05-21", "history", "Monstera").stdout, "2026-05-21  12 days late\n2026-05-01\n");
+});
+
+test("every snooze of a late plant keeps its days late until the next watering", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-10", "snooze", "Monstera", "2"); // due on 05-08, snoozed to 05-12
+  plantCare("2026-05-15", "snooze", "Monstera", "1"); // snoozed to 05-16
+  plantCare("2026-05-16", "water", "Monstera");
+  plantCare("2026-05-23", "water", "Monstera"); // due on 05-23
+  assert.equal(
+    plantCare("2026-05-23", "history", "Monstera").stdout,
+    "2026-05-23\n2026-05-16  5 days late\n2026-05-01\n",
+  );
+});

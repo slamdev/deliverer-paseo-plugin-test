@@ -23,9 +23,21 @@ export function waterPlant(plants, name, today) {
   return updatePlant(plants, name, (plant) => {
     // Lateness is noted now: only now is it known on which day this watering was due.
     // It is taken from the plant as it was, with its snooze, which this watering ends.
-    const daysLate = Math.max(0, (Date.parse(today) - Date.parse(nextWatering(plant, today))) / DAY_MS);
-    return { ...plant, lastWatered: today, snoozedUntil: undefined, waterings: [...wateringsOf(plant), { date: today, daysLate }] };
+    const daysLate = daysLateOn(plant, today);
+    return {
+      ...plant,
+      lastWatered: today,
+      snoozedUntil: undefined,
+      daysLateBeforeSnooze: undefined,
+      waterings: [...wateringsOf(plant), { date: today, daysLate }],
+    };
   });
+}
+
+// The days a plant was already late when it was snoozed stay late; the days the snooze covers never are.
+function daysLateOn(plant, today) {
+  const sinceDue = Math.max(0, (Date.parse(today) - Date.parse(nextWatering(plant, today))) / DAY_MS);
+  return (plant.daysLateBeforeSnooze ?? 0) + sinceDue;
 }
 
 function wateringsOf(plant) {
@@ -44,7 +56,7 @@ export function snoozePlant(plants, name, days, today) {
     const next = nextWatering(plant, today);
     const from = next > today ? next : today;
     if (days > (Date.parse(LAST_DATE) - Date.parse(from)) / DAY_MS) throw new Error("The snooze can't go past the year 9999");
-    return { ...plant, snoozedUntil: addDays(from, days) };
+    return { ...plant, snoozedUntil: addDays(from, days), daysLateBeforeSnooze: daysLateOn(plant, today) };
   });
 }
 
