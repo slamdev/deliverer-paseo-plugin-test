@@ -71,11 +71,11 @@ test("plants are found by a part of their name", () => {
   assert.equal(plantCare("2026-05-01", "find", "us").stdout, "Asparagus\nCactus\n");
 });
 
-test("a text that no plant has finds nothing", () => {
+test("a text that no plant has is named as it was typed", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
-  const { status, stdout } = plantCare("2026-05-01", "find", "fern");
+  const { status, stdout } = plantCare("2026-05-01", "find", "Fern");
   assert.equal(status, 0);
-  assert.equal(stdout, "");
+  assert.equal(stdout, "No plant has Fern in its name\n");
 });
 
 test("upper and lower case count the same when a plant is found", () => {

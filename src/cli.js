@@ -27,7 +27,9 @@ function run([command, name, days]) {
     return;
   }
   if (command === "find" && name) {
-    for (const plant of findPlants(byName(read()), name)) console.log(plant.name);
+    const found = findPlants(byName(read()), name);
+    for (const plant of found) console.log(plant.name);
+    if (found.length === 0) console.log(`No plant has ${name} in its name`);
     return;
   }
   if (command === "due") {
