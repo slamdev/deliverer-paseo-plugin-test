@@ -97,3 +97,47 @@ test("a plants file from before rooms works without conversion", () => {
   assert.equal(plantCare("2026-05-08", "water", "Monstera").status, 0);
   assert.equal(plantCare("2026-05-08", "list").stdout, "2026-05-15  Monstera\n");
 });
+
+test("a plant moved to another room is shown there by list and due", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const { status, stdout, stderr } = plantCare("2026-05-01", "move", "Monstera", "Living room");
+  assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: "", stderr: "" });
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Living room)\n");
+  assert.equal(plantCare("2026-05-01", "due").stdout, "Monstera (Living room)\n");
+});
+
+test("a plant from before rooms gets one and keeps its interval, last watering and place", () => {
+  const stored = [
+    { name: "Monstera", interval: 7, lastWatered: "2026-05-01" },
+    { name: "Cactus", interval: 30, lastWatered: "2026-05-01" },
+  ];
+  writeFileSync(path.join(folder, "plants.json"), JSON.stringify(stored));
+  assert.equal(plantCare("2026-05-02", "move", "Monstera", " living Room ").status, 0);
+  assert.equal(
+    plantCare("2026-05-02", "list").stdout,
+    "2026-05-08  Monstera ( living Room )\n2026-05-31  Cactus\n",
+  );
+});
+
+test("moving a plant to the room it is in succeeds", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const { status, stdout, stderr } = plantCare("2026-05-01", "move", "Monstera", "Kitchen");
+  assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: "", stderr: "" });
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Kitchen)\n");
+});
+
+test("moving an unknown plant is refused", () => {
+  const { status, stderr } = plantCare("2026-05-01", "move", "Ficus", "Kitchen");
+  assert.equal(status, 1);
+  assert.equal(stderr, "There is no Ficus\n");
+});
+
+test("move without exactly a name and a room shows the usage text and changes nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  for (const words of [[], ["Monstera"], ["Monstera", ""], ["Monstera", "Living", "room"]]) {
+    const { status, stderr } = plantCare("2026-05-01", "move", ...words);
+    assert.equal(status, 1, words.join(" "));
+    assert.match(stderr, /^plant-care add [^]*\nplant-care move <name> <room> /, words.join(" "));
+  }
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Kitchen)\n");
+});
