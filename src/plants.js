@@ -6,9 +6,30 @@ export function addPlant(plants, name, interval) {
   return [...plants, { name, interval, lastWatered: null }];
 }
 
+function findPlant(plants, name) {
+  const found = plants.find((plant) => plant.name === name);
+  if (!found) throw new Error(`There is no ${name}`);
+  return found;
+}
+
 export function waterPlant(plants, name, today) {
-  if (!plants.some((plant) => plant.name === name)) throw new Error(`There is no ${name}`);
-  return plants.map((plant) => (plant.name === name ? { ...plant, lastWatered: today } : plant));
+  findPlant(plants, name);
+  return plants.map((plant) => {
+    if (plant.name !== name) return plant;
+    // Lateness is noted now: only now is it known on which day this watering was due.
+    const daysLate = Math.max(0, (Date.parse(today) - Date.parse(nextWatering(plant, today))) / DAY_MS);
+    return { ...plant, lastWatered: today, waterings: [...wateringsOf(plant), { date: today, daysLate }] };
+  });
+}
+
+function wateringsOf(plant) {
+  if (plant.waterings) return plant.waterings;
+  // A file from before the history knows only the last watering, and not whether it was late.
+  return plant.lastWatered === null ? [] : [{ date: plant.lastWatered, daysLate: 0 }];
+}
+
+export function history(plants, name) {
+  return wateringsOf(findPlant(plants, name)).toReversed();
 }
 
 export function nextWatering(plant, today) {
