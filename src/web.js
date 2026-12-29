@@ -20,9 +20,15 @@ ${body}
 function listPage(plants, today) {
   const rows = plants.map((plant) => {
     const photo = `<img src="/photos/${encodeURIComponent(plant.name)}.jpg" alt="" width="80">`;
-    return `<li>${photo} ${escapeHtml(plant.name)}: ${nextWatering(plant, today)}</li>`;
+    const link = `<a href="/plants/${encodeURIComponent(plant.name)}">${escapeHtml(plant.name)}</a>`;
+    return `<li>${photo} ${link}: ${nextWatering(plant, today)}</li>`;
   });
   return layout("Plants", `<ul>\n${rows.join("\n")}\n</ul>`);
+}
+
+function plantPage(plant, today) {
+  const note = plant.note ? `<p>${plant.note}</p>` : "<p>No note yet.</p>";
+  return layout(escapeHtml(plant.name), `<p>Next watering: ${nextWatering(plant, today)}</p>\n${note}`);
 }
 
 function send(response, status, type, body) {
@@ -46,6 +52,10 @@ export function createWeb({ read, today, photos }) {
     if (address.startsWith("/photos/")) {
       const file = path.join(photos, address.slice("/photos/".length));
       if (existsSync(file) && statSync(file).isFile()) return send(response, 200, "image/jpeg", readFileSync(file));
+    }
+    if (address.startsWith("/plants/")) {
+      const plant = read().find(({ name }) => name === address.slice("/plants/".length));
+      return send(response, 200, "text/html; charset=utf-8", plantPage(plant, today));
     }
     send(response, 404, "text/plain; charset=utf-8", "Not found\n");
   });

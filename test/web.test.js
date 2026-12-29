@@ -32,7 +32,7 @@ test("the web page shows each plant with the date it needs water next", async ()
   plantCare("add", "Monstera", "7");
   plantCare("water", "Monstera");
   const page = await (await fetch(await serve())).text();
-  assert.match(page, /Monstera: 2026-05-08/);
+  assert.match(page, /Monstera<\/a>: 2026-05-08/);
 });
 
 test("a plant's photo is served", async () => {
@@ -41,6 +41,19 @@ test("a plant's photo is served", async () => {
   const response = await fetch(`${await serve()}photos/Monstera.jpg`);
   assert.equal(response.headers.get("content-type"), "image/jpeg");
   assert.equal(await response.text(), "a photo");
+});
+
+test("a plant's page shows its note", async () => {
+  plantCare("add", "Monstera", "7");
+  plantCare("note", "Monstera", "Turn it every week");
+  const page = await (await fetch(`${await serve()}plants/Monstera`)).text();
+  assert.match(page, /<h1>Monstera<\/h1>/);
+  assert.match(page, /Turn it every week/);
+});
+
+test("a plant without a note says so", async () => {
+  plantCare("add", "Monstera", "7");
+  assert.match(await (await fetch(`${await serve()}plants/Monstera`)).text(), /No note yet/);
 });
 
 test("an unknown address is not found", async () => {

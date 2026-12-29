@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -51,4 +51,20 @@ test("watering an unknown plant is refused", () => {
   const { status, stderr } = plantCare("2026-05-01", "water", "Ficus");
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
+});
+
+test("a note stays when the plant is watered", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "note", "Monstera", "Turn it every week");
+  plantCare("2026-05-01", "water", "Monstera");
+  const [plant] = JSON.parse(readFileSync(path.join(folder, "plants.json"), "utf8"));
+  assert.equal(plant.note, "Turn it every week");
+});
+
+test("a new note takes the place of the one before", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "note", "Monstera", "Turn it every week");
+  plantCare("2026-05-01", "note", "Monstera", "Moved to the kitchen");
+  const [plant] = JSON.parse(readFileSync(path.join(folder, "plants.json"), "utf8"));
+  assert.equal(plant.note, "Moved to the kitchen");
 });
