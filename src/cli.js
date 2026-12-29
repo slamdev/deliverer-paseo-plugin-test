@@ -20,12 +20,12 @@ function write(plants) {
   writeFileSync(file, `${JSON.stringify(plants, null, 2)}\n`);
 }
 
-function exportCalendar(name) {
-  if (!name.endsWith(".ics")) throw new Error("The name of the calendar file has to end in .ics");
+function exportCalendar(fileName) {
+  if (!fileName.endsWith(".ics")) throw new Error("The name of the calendar file has to end in .ics");
   const plants = read();
   if (plants.length === 0) throw new Error("There are no plants");
-  writeFileSync(name, calendarFile(plants, today, new Date()));
-  console.log(`Wrote ${name}`);
+  writeFileSync(fileName, calendarFile(plants, today, new Date()));
+  console.log(`Wrote ${fileName}`);
 }
 
 function run([command, name, days]) {

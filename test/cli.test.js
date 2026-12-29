@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -53,9 +53,14 @@ test("watering an unknown plant is refused", () => {
   assert.equal(stderr, "There is no Ficus\n");
 });
 
+// A file in the temporary folder, as text.
+function contents(name) {
+  return readFileSync(path.resolve(folder, name), "utf8");
+}
+
 // The entries of a written calendar file, each as its lines without the current time.
 function entries(name) {
-  const text = readFileSync(path.resolve(folder, name), "utf8");
+  const text = contents(name);
   return [...text.matchAll(/BEGIN:VEVENT\r\n(.*?)END:VEVENT\r\n/gs)].map(([, lines]) =>
     lines.split("\r\n").filter((line) => line !== "" && !line.startsWith("DTSTAMP:")),
   );
@@ -86,7 +91,7 @@ test("the calendar file is an iCalendar file with nothing but its entries", () =
   const before = Math.floor(Date.now() / 1000) * 1000;
   plantCare("2026-12-29", "export", "plants.ics");
   const after = Date.now();
-  const text = readFileSync(path.join(folder, "plants.ics"), "utf8");
+  const text = contents("plants.ics");
   const outside = text.replace(/BEGIN:VEVENT\r\n.*?END:VEVENT\r\n/gs, "");
   assert.equal(outside, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//plant-care//plant-care//EN\r\nEND:VCALENDAR\r\n");
   const [, ...parts] = text.match(/^DTSTAMP:(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z\r$/m);
@@ -103,7 +108,7 @@ test("names with special characters arrive unharmed, on lines that all end in CR
     entries("plants.ics").map((entry) => property(entry, "SUMMARY")),
     ["Water A\\\\B\\; C\\, D", "Water Gänseblümchen 🌵", "Water Two\\nlines", "Water Windows\\nbreak"],
   );
-  const text = readFileSync(path.join(folder, "plants.ics"), "utf8");
+  const text = contents("plants.ics");
   assert.ok(text.endsWith("\r\n"));
   assert.doesNotMatch(text.replaceAll("\r\n", ""), /[\r\n]/);
 });
@@ -128,7 +133,7 @@ test("an entry starts on the date the list shows", () => {
 // Edits the plants file, as the user does by hand.
 function editPlants(edit) {
   const file = path.join(folder, "plants.json");
-  writeFileSync(file, JSON.stringify(edit(JSON.parse(readFileSync(file, "utf8")))));
+  writeFileSync(file, JSON.stringify(edit(JSON.parse(contents("plants.json")))));
 }
 
 test("an early or late watering moves the start in the next file", () => {
@@ -188,10 +193,9 @@ test("export says which file it wrote and overwrites an existing one", () => {
 
 test("export leaves the plants file unchanged", () => {
   plantCare("2026-12-29", "add", "Monstera", "7");
-  const plants = () => readFileSync(path.join(folder, "plants.json"), "utf8");
-  const before = plants();
+  const before = contents("plants.json");
   plantCare("2026-12-29", "export", "plants.ics");
-  assert.equal(plants(), before);
+  assert.equal(contents("plants.json"), before);
 });
 
 function assertRefused({ status, stdout, stderr }, message) {
@@ -208,11 +212,13 @@ test("a name that doesn't end in .ics is refused before the plants are looked at
   const message = "The name of the calendar file has to end in .ics\n";
   assertRefused(plantCare("2026-12-29", "export", "plants.ICS"), message);
   plantCare("2026-12-29", "add", "Monstera", "7");
-  const before = readFileSync(path.join(folder, "plants.json"), "utf8");
+  const before = contents("plants.json");
   assertRefused(plantCare("2026-12-29", "export", "plants.json"), message);
   assertRefused(plantCare("2026-12-29", "export", "plants"), message);
-  assert.equal(readFileSync(path.join(folder, "plants.json"), "utf8"), before);
+  assert.equal(contents("plants.json"), before);
   assert.equal(existsSync(path.join(folder, "plants")), false);
+  // By the listing, as a case-insensitive file system takes plants.ics for plants.ICS.
+  assert.ok(!readdirSync(folder).includes("plants.ICS"));
 });
 
 test("without plants nothing is written and an older calendar file stays", () => {
@@ -222,7 +228,7 @@ test("without plants nothing is written and an older calendar file stays", () =>
   writeFileSync(path.join(folder, "old.ics"), "old");
   writeFileSync(path.join(folder, "plants.json"), "[]");
   assertRefused(plantCare("2026-12-29", "export", "old.ics"), "There are no plants\n");
-  assert.equal(readFileSync(path.join(folder, "old.ics"), "utf8"), "old");
+  assert.equal(contents("old.ics"), "old");
 });
 
 test("a file that can't be written is refused with the error's message", () => {
