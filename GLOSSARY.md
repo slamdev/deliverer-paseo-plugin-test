@@ -25,5 +25,5 @@ A file that says when each plant needs water next and later, made to be imported
 _Avoid_: Export, feed, subscription
 
 **Entry**:
-What a calendar shows, on one date, to say that water is needed.
+What a calendar shows, on one date, to say that one plant needs water. Two plants on the same date are two entries.
 _Avoid_: Event, appointment
