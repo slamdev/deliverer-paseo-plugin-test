@@ -70,3 +70,10 @@ test("the page of an unknown plant is not found, and the server goes on", async 
   }
   assert.equal((await fetch(`${address}plants/Monstera`)).status, 200);
 });
+
+test("a note with HTML characters is shown as typed", async () => {
+  plantCare("add", "Monstera", "7");
+  plantCare("note", "Monstera", `Use <diluted> feed & say "hi" to 'it'`);
+  const page = await (await fetch(`${await serve()}plants/Monstera`)).text();
+  assert.ok(page.includes("Use &lt;diluted&gt; feed &amp; say &quot;hi&quot; to &#39;it&#39;</p>"), page);
+});
