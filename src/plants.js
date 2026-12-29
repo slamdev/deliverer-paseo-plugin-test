@@ -14,7 +14,12 @@ export function waterPlant(plants, name, today) {
 
 export function notePlant(plants, name, note) {
   if (!plants.some((plant) => plant.name === name)) throw new Error(`There is no ${name}`);
-  return plants.map((plant) => (plant.name === name ? { ...plant, note: Array.from(note).slice(0, NOTE_LENGTH).join("") } : plant));
+  return plants.map((plant) => (plant.name === name ? { ...plant, note: firstCharacters(note, NOTE_LENGTH) } : plant));
+}
+
+// A character is what a reader sees as one, such as a flag made of two code points.
+function firstCharacters(text, count) {
+  return Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment).slice(0, count).join("");
 }
 
 export function nextWatering(plant, today) {

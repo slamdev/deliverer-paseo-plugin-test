@@ -90,6 +90,15 @@ test("an emoji at the limit of a note is one character and stays whole", () => {
   assert.equal(plant.note, `${"a".repeat(199)}🌱`);
 });
 
+test("an emoji of several code points at the limit of a note is one character and stays whole", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  for (const emoji of ["🇨🇭", "👨‍👩‍👧"]) {
+    plantCare("2026-05-01", "note", "Monstera", `${"a".repeat(199)}${emoji} and more`);
+    const [plant] = JSON.parse(readFileSync(path.join(folder, "plants.json"), "utf8"));
+    assert.equal(plant.note, `${"a".repeat(199)}${emoji}`);
+  }
+});
+
 test("a note without quotes is refused with the usage, and the one before stays", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
   plantCare("2026-05-01", "note", "Monstera", "Moved to the kitchen");
