@@ -8,12 +8,27 @@ export function addPlant(plants, name, interval) {
 
 export function waterPlant(plants, name, today) {
   if (!plants.some((plant) => plant.name === name)) throw new Error(`There is no ${name}`);
-  return plants.map((plant) => (plant.name === name ? { ...plant, lastWatered: today } : plant));
+  return plants.map((plant) => (plant.name === name ? { ...plant, lastWatered: today, snoozedUntil: undefined } : plant));
+}
+
+export function snoozePlant(plants, name, days, today) {
+  if (!plants.some((plant) => plant.name === name)) throw new Error(`There is no ${name}`);
+  if (!Number.isInteger(days) || days < 1) throw new Error("The snooze is a whole number of days, at least 1");
+  return plants.map((plant) => {
+    if (plant.name !== name) return plant;
+    const next = nextWatering(plant, today);
+    return { ...plant, snoozedUntil: addDays(next > today ? next : today, days) };
+  });
 }
 
 export function nextWatering(plant, today) {
+  if (plant.snoozedUntil) return plant.snoozedUntil;
   if (plant.lastWatered === null) return today;
-  return new Date(Date.parse(plant.lastWatered) + plant.interval * DAY_MS).toISOString().slice(0, 10);
+  return addDays(plant.lastWatered, plant.interval);
+}
+
+function addDays(date, days) {
+  return new Date(Date.parse(date) + days * DAY_MS).toISOString().slice(0, 10);
 }
 
 export function duePlants(plants, today) {

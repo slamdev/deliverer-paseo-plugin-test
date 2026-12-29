@@ -52,3 +52,50 @@ test("watering an unknown plant is refused", () => {
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
 });
+
+test("a snoozed plant is due from its new date on, not before", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  const { stdout } = plantCare("2026-05-08", "snooze", "Monstera", "3");
+  assert.equal(stdout, "");
+  assert.equal(plantCare("2026-05-10", "due").stdout, "");
+  assert.equal(plantCare("2026-05-11", "due").stdout, "Monstera\n");
+});
+
+test("snoozing an overdue plant counts the days from today", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-20", "snooze", "Monstera", "2");
+  assert.equal(plantCare("2026-05-21", "due").stdout, "");
+  assert.equal(plantCare("2026-05-22", "due").stdout, "Monstera\n");
+});
+
+test("the list shows the new date of a snoozed plant", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-02", "snooze", "Monstera", "3");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-11  Monstera\n");
+});
+
+test("watering ends the snooze", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "snooze", "Monstera", "30");
+  plantCare("2026-05-03", "water", "Monstera");
+  assert.equal(plantCare("2026-05-03", "list").stdout, "2026-05-10  Monstera\n");
+});
+
+test("a snooze of no whole number of at least 1 day is refused", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  for (const days of ["0", "-1", "1.5", "soon"]) {
+    const { status, stderr } = plantCare("2026-05-01", "snooze", "Monstera", days);
+    assert.equal(status, 1);
+    assert.equal(stderr, "The snooze is a whole number of days, at least 1\n");
+  }
+  assert.equal(plantCare("2026-05-01", "due").stdout, "Monstera\n");
+});
+
+test("snoozing an unknown plant is refused", () => {
+  const { status, stderr } = plantCare("2026-05-01", "snooze", "Ficus", "3");
+  assert.equal(status, 1);
+  assert.equal(stderr, "There is no Ficus\n");
+});

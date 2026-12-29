@@ -5,6 +5,7 @@ A small command-line tool that says which houseplants need water today. It needs
 ```sh
 node src/cli.js add Monstera 7     # water it every 7 days
 node src/cli.js water Monstera     # watered today
+node src/cli.js snooze Monstera 3  # put off its next watering by 3 days
 node src/cli.js list               # all plants, with the date each needs water next
 node src/cli.js due                # only those that need water today
 ```
