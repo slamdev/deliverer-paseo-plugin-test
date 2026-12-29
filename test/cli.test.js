@@ -68,3 +68,9 @@ test("a new note takes the place of the one before", () => {
   const [plant] = JSON.parse(readFileSync(path.join(folder, "plants.json"), "utf8"));
   assert.equal(plant.note, "Moved to the kitchen");
 });
+
+test("a note on an unknown plant is refused", () => {
+  const { status, stderr } = plantCare("2026-05-01", "note", "Ficus", "hello");
+  assert.equal(status, 1);
+  assert.equal(stderr, "There is no Ficus\n");
+});
