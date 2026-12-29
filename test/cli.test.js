@@ -37,7 +37,7 @@ test("the list shows when each plant needs water next", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
   plantCare("2026-05-01", "add", "Cactus", "30");
   plantCare("2026-05-01", "water", "Cactus");
-  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Monstera\n2026-05-31  Cactus\n");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-31  Cactus\n2026-05-02  Monstera\n");
 });
 
 test("a second plant of the same name is refused", () => {
@@ -51,4 +51,40 @@ test("watering an unknown plant is refused", () => {
   const { status, stderr } = plantCare("2026-05-01", "water", "Ficus");
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
+});
+
+test("the list is sorted by name, whatever its case", () => {
+  for (const name of ["Monstera", "aloe", "Cactus"]) plantCare("2026-05-01", "add", name, "7");
+  assert.equal(
+    plantCare("2026-05-01", "list").stdout,
+    "2026-05-01  aloe\n2026-05-01  Cactus\n2026-05-01  Monstera\n",
+  );
+});
+
+test("the due plants keep the order in which they were added", () => {
+  for (const name of ["Monstera", "aloe", "Cactus"]) plantCare("2026-05-01", "add", name, "7");
+  assert.equal(plantCare("2026-05-01", "due").stdout, "Monstera\naloe\nCactus\n");
+});
+
+test("plants are found by a part of their name", () => {
+  for (const name of ["Monstera", "Cactus", "Asparagus"]) plantCare("2026-05-01", "add", name, "7");
+  assert.equal(plantCare("2026-05-01", "find", "us").stdout, "Asparagus\nCactus\n");
+});
+
+test("a text that no plant has is named as it was typed", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const { status, stdout } = plantCare("2026-05-01", "find", "Fern");
+  assert.equal(status, 0);
+  assert.equal(stdout, "No plant has Fern in its name\n");
+});
+
+test("upper and lower case count the same when a plant is found", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  for (const text of ["Monstera", "mon", "MON"]) {
+    assert.equal(plantCare("2026-05-01", "find", text).stdout, "Monstera\n", `find ${text}`);
+  }
+});
+
+test("the usage text says that list shows the plants by name", () => {
+  assert.match(plantCare("2026-05-01").stderr, /^plant-care list +show all plants by name and when each needs water next$/m);
 });
