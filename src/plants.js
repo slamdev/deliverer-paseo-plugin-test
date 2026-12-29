@@ -12,10 +12,13 @@ function findPlant(plants, name) {
   return found;
 }
 
+function updatePlant(plants, name, change) {
+  const found = findPlant(plants, name);
+  return plants.map((plant) => (plant === found ? change(plant) : plant));
+}
+
 export function waterPlant(plants, name, today) {
-  findPlant(plants, name);
-  return plants.map((plant) => {
-    if (plant.name !== name) return plant;
+  return updatePlant(plants, name, (plant) => {
     // Lateness is noted now: only now is it known on which day this watering was due.
     // It is taken from the plant as it was, with its snooze, which this watering ends.
     const daysLate = Math.max(0, (Date.parse(today) - Date.parse(nextWatering(plant, today))) / DAY_MS);
@@ -34,10 +37,8 @@ export function history(plants, name) {
 }
 
 export function snoozePlant(plants, name, days, today) {
-  findPlant(plants, name);
-  if (!Number.isInteger(days) || days < 1) throw new Error("The snooze is a whole number of days, at least 1");
-  return plants.map((plant) => {
-    if (plant.name !== name) return plant;
+  return updatePlant(plants, name, (plant) => {
+    if (!Number.isInteger(days) || days < 1) throw new Error("The snooze is a whole number of days, at least 1");
     const next = nextWatering(plant, today);
     return { ...plant, snoozedUntil: addDays(next > today ? next : today, days) };
   });
