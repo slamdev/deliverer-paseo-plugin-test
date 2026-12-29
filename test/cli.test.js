@@ -67,8 +67,8 @@ test("the due plants keep the order in which they were added", () => {
 });
 
 test("plants are found by a part of their name", () => {
-  for (const name of ["Monstera", "Cactus", "Sansevieria"]) plantCare("2026-05-01", "add", name, "7");
-  assert.equal(plantCare("2026-05-01", "find", "ste").stdout, "Monstera\n");
+  for (const name of ["Monstera", "Cactus", "Asparagus"]) plantCare("2026-05-01", "add", name, "7");
+  assert.equal(plantCare("2026-05-01", "find", "us").stdout, "Asparagus\nCactus\n");
 });
 
 test("a text that no plant has finds nothing", () => {
