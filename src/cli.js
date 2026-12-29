@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { addPlant, duePlants, nextWatering, waterPlant } from "./plants.js";
+import { addPlant, byName, duePlants, findPlants, nextWatering, waterPlant } from "./plants.js";
 
 const USAGE = `plant-care add <name> <days>   add a plant and its interval
 plant-care water <name>        note that a plant was watered today
 plant-care list                show all plants and when each needs water next
+plant-care find <text>         show the plants with this text in their name
 plant-care due                 show the plants that need water today`;
 
 const file = process.env.PLANT_CARE_FILE ?? "plants.json";
@@ -22,7 +23,11 @@ function run([command, name, days]) {
   if (command === "add" && name && days) return write(addPlant(read(), name, Number(days)));
   if (command === "water" && name) return write(waterPlant(read(), name, today));
   if (command === "list") {
-    for (const plant of read()) console.log(`${nextWatering(plant, today)}  ${plant.name}`);
+    for (const plant of byName(read())) console.log(`${nextWatering(plant, today)}  ${plant.name}`);
+    return;
+  }
+  if (command === "find" && name) {
+    for (const plant of findPlants(read(), name)) console.log(plant.name);
     return;
   }
   if (command === "due") {

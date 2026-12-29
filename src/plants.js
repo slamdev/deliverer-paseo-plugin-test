@@ -19,3 +19,12 @@ export function nextWatering(plant, today) {
 export function duePlants(plants, today) {
   return plants.filter((plant) => nextWatering(plant, today) <= today);
 }
+
+/** By name, as in a dictionary: upper and lower case count the same. */
+export function byName(plants) {
+  return plants.toSorted((one, other) => one.name.localeCompare(other.name, "en", { sensitivity: "base" }));
+}
+
+export function findPlants(plants, text) {
+  return plants.filter(({ name }) => name.includes(text.toLowerCase()));
+}
