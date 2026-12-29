@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { addPlant, duePlants, movePlant, nextWatering, waterPlant } from "./plants.js";
+import { addPlant, duePlants, movePlant, nextWatering, plantsInRoom, waterPlant } from "./plants.js";
 
 const USAGE = `plant-care add <name> <days> [--room <room>]   add a plant, its interval and its room
 plant-care water <name>                        note that a plant was watered today
 plant-care move <name> <room>                  put a plant in another room, or in its first one
-plant-care list                                show all plants and when each needs water next
-plant-care due                                 show the plants that need water today`;
+plant-care list [--room <room>]                show all plants, or a room's, and when each needs water next
+plant-care due [--room <room>]                 show the plants, or a room's, that need water today`;
 
 const file = process.env.PLANT_CARE_FILE ?? "plants.json";
 const today = process.env.PLANT_CARE_TODAY ?? new Date().toISOString().slice(0, 10);
@@ -31,17 +31,18 @@ function withRoom({ name, room }) {
   return room ? `${name} (${room})` : name;
 }
 
-function run([command, name, days, ...rest]) {
+function run([command, ...args]) {
+  const [name, days, ...rest] = args;
   if (command === "add" && name && days) return write(addPlant(read(), name, Number(days), readRoom(rest)));
   if (command === "water" && name) return write(waterPlant(read(), name, today));
   // `move` has its room where `add` has its number of days.
   if (command === "move" && name && days && rest.length === 0) return write(movePlant(read(), name, days));
   if (command === "list") {
-    for (const plant of read()) console.log(`${nextWatering(plant, today)}  ${withRoom(plant)}`);
+    for (const plant of plantsInRoom(read(), readRoom(args))) console.log(`${nextWatering(plant, today)}  ${withRoom(plant)}`);
     return;
   }
   if (command === "due") {
-    for (const plant of duePlants(read(), today)) console.log(withRoom(plant));
+    for (const plant of duePlants(plantsInRoom(read(), readRoom(args)), today)) console.log(withRoom(plant));
     return;
   }
   throw new Error(USAGE);

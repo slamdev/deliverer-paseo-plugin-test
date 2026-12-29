@@ -9,6 +9,8 @@ node src/cli.js water Monstera                   # watered today
 node src/cli.js move Monstera "Living room"       # in another room, or in its first one
 node src/cli.js list                             # all plants, with the date each needs water next
 node src/cli.js due                              # only those that need water today
+node src/cli.js list --room "Living room"        # only the plants of one room
+node src/cli.js due --room "Living room"         # only those of one room that need water today
 ```
 
 The plants are kept in `plants.json` in the current folder, or in the file that `PLANT_CARE_FILE` names.
