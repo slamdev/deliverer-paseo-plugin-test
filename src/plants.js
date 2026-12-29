@@ -1,4 +1,6 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
+// A later year is written with a sign and six digits, which no longer compares as a later date.
+const LAST_DATE = "9999-12-31";
 
 export function addPlant(plants, name, interval) {
   if (plants.some((plant) => plant.name === name)) throw new Error(`${name} is there already`);
@@ -40,7 +42,9 @@ export function snoozePlant(plants, name, days, today) {
   return updatePlant(plants, name, (plant) => {
     if (!Number.isInteger(days) || days < 1) throw new Error("The snooze is a whole number of days, at least 1");
     const next = nextWatering(plant, today);
-    return { ...plant, snoozedUntil: addDays(next > today ? next : today, days) };
+    const from = next > today ? next : today;
+    if (days > (Date.parse(LAST_DATE) - Date.parse(from)) / DAY_MS) throw new Error("The snooze can't go past the year 9999");
+    return { ...plant, snoozedUntil: addDays(from, days) };
   });
 }
 

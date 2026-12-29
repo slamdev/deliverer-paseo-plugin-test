@@ -94,6 +94,18 @@ test("a snooze of no whole number of at least 1 day is refused", () => {
   assert.equal(plantCare("2026-05-01", "due").stdout, "Monstera\n");
 });
 
+test("a snooze past the year 9999 is refused", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  for (const days of ["2912323", "100000000000"]) {
+    const { status, stderr } = plantCare("2026-05-01", "snooze", "Monstera", days);
+    assert.equal(status, 1);
+    assert.equal(stderr, "The snooze can't go past the year 9999\n");
+  }
+  assert.equal(plantCare("2026-05-01", "due").stdout, "Monstera\n");
+  assert.equal(plantCare("2026-05-01", "snooze", "Monstera", "2912322").status, 0);
+  assert.equal(plantCare("2026-05-01", "list").stdout, "9999-12-31  Monstera\n");
+});
+
 test("snoozing an unknown plant is refused", () => {
   const { status, stderr } = plantCare("2026-05-01", "snooze", "Ficus", "3");
   assert.equal(status, 1);
