@@ -14,7 +14,7 @@ export function waterPlant(plants, name, today) {
 
 export function notePlant(plants, name, note) {
   if (!plants.some((plant) => plant.name === name)) throw new Error(`There is no ${name}`);
-  return plants.map((plant) => (plant.name === name ? { ...plant, note: note.slice(0, NOTE_LENGTH) } : plant));
+  return plants.map((plant) => (plant.name === name ? { ...plant, note: Array.from(note).slice(0, NOTE_LENGTH).join("") } : plant));
 }
 
 export function nextWatering(plant, today) {

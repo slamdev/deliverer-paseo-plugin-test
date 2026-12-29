@@ -74,3 +74,18 @@ test("a note on an unknown plant is refused", () => {
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
 });
+
+test("a long note is cut to its first 200 characters, without a word", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const { status, stdout, stderr } = plantCare("2026-05-01", "note", "Monstera", `${"a".repeat(200)}bcd`);
+  assert.deepEqual([status, stdout, stderr], [0, "", ""]);
+  const [plant] = JSON.parse(readFileSync(path.join(folder, "plants.json"), "utf8"));
+  assert.equal(plant.note, "a".repeat(200));
+});
+
+test("an emoji at the limit of a note is one character and stays whole", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "note", "Monstera", `${"a".repeat(199)}🌱 and more`);
+  const [plant] = JSON.parse(readFileSync(path.join(folder, "plants.json"), "utf8"));
+  assert.equal(plant.note, `${"a".repeat(199)}🌱`);
+});
