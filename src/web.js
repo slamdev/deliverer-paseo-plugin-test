@@ -55,7 +55,7 @@ export function createWeb({ read, today, photos }) {
     }
     if (address.startsWith("/plants/")) {
       const plant = read().find(({ name }) => name === address.slice("/plants/".length));
-      return send(response, 200, "text/html; charset=utf-8", plantPage(plant, today));
+      if (plant) return send(response, 200, "text/html; charset=utf-8", plantPage(plant, today));
     }
     send(response, 404, "text/plain; charset=utf-8", "Not found\n");
   });

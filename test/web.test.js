@@ -59,3 +59,14 @@ test("a plant without a note says so", async () => {
 test("an unknown address is not found", async () => {
   assert.equal((await fetch(`${await serve()}nothing`)).status, 404);
 });
+
+test("the page of an unknown plant is not found, and the server goes on", async () => {
+  plantCare("add", "Monstera", "7");
+  const address = await serve();
+  for (const unknown of ["plants/Ficus", "plants/", "plants/Monstera?x=1"]) {
+    const response = await fetch(`${address}${unknown}`);
+    assert.equal(response.status, 404, unknown);
+    assert.equal(await response.text(), "Not found\n", unknown);
+  }
+  assert.equal((await fetch(`${address}plants/Monstera`)).status, 200);
+});
