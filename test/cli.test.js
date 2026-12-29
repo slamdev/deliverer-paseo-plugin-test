@@ -97,3 +97,61 @@ test("a plants file from before rooms works without conversion", () => {
   assert.equal(plantCare("2026-05-08", "water", "Monstera").status, 0);
   assert.equal(plantCare("2026-05-08", "list").stdout, "2026-05-15  Monstera\n");
 });
+
+test("list --room shows only the plants of that room, in the usual order", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Living room");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Basil", "2", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Living room");
+  plantCare("2026-05-01", "water", "Monstera");
+  const { status, stdout } = plantCare("2026-05-02", "list", "--room", "Living room");
+  assert.equal(status, 0);
+  assert.equal(stdout, "2026-05-08  Monstera (Living room)\n2026-05-02  Fern (Living room)\n");
+});
+
+test("due --room shows only the due plants of that room", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Basil", "2", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Bathroom");
+  plantCare("2026-05-01", "add", "Mint", "3", "--room", "Kitchen");
+  plantCare("2026-05-01", "water", "Basil");
+  const { status, stdout } = plantCare("2026-05-02", "due", "--room", "Kitchen");
+  assert.equal(status, 0);
+  assert.equal(stdout, "Monstera (Kitchen)\nMint (Kitchen)\n");
+});
+
+test("a room filter matches exactly as typed and leaves out plants without a room", () => {
+  const stored = [{ name: "Monstera", interval: 7, lastWatered: null }];
+  writeFileSync(path.join(folder, "plants.json"), JSON.stringify(stored));
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Basil", "2", "--room", "Kitchen");
+  for (const command of ["list", "due"]) {
+    const { status, stdout } = plantCare("2026-05-01", command, "--room", "kitchen");
+    assert.equal(status, 0, command);
+    assert.equal(stdout, "", command);
+  }
+  assert.equal(plantCare("2026-05-01", "due", "--room", "Kitchen").stdout, "Basil (Kitchen)\n");
+});
+
+test("due --room prints nothing when none of the room's plants is due", () => {
+  plantCare("2026-05-01", "add", "Basil", "2", "--room", "Kitchen");
+  plantCare("2026-05-01", "water", "Basil");
+  const { status, stdout } = plantCare("2026-05-02", "due", "--room", "Kitchen");
+  assert.equal(status, 0);
+  assert.equal(stdout, "");
+});
+
+test("list and due with anything but a room show the usage text", () => {
+  for (const command of ["list", "due"]) {
+    const rests = [["--room"], ["--room", ""], ["--room=Kitchen"], ["Kitchen"], [""], ["--room", "Living", "room"]];
+    for (const rest of rests) {
+      const { status, stdout, stderr } = plantCare("2026-05-01", command, ...rest);
+      const typed = [command, ...rest].join(" ");
+      assert.equal(status, 1, typed);
+      assert.equal(stdout, "", typed);
+      assert.match(stderr, /plant-care list \[--room <room>\]/, typed);
+      assert.match(stderr, /plant-care due \[--room <room>\]/, typed);
+    }
+  }
+});
