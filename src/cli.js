@@ -2,10 +2,10 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { addPlant, duePlants, nextWatering, waterPlant } from "./plants.js";
 
-const USAGE = `plant-care add <name> <days>   add a plant and its interval
-plant-care water <name>        note that a plant was watered today
-plant-care list                show all plants and when each needs water next
-plant-care due                 show the plants that need water today`;
+const USAGE = `plant-care add <name> <days> [--room <room>]   add a plant, its interval and its room
+plant-care water <name>                        note that a plant was watered today
+plant-care list                                show all plants and when each needs water next
+plant-care due                                 show the plants that need water today`;
 
 const file = process.env.PLANT_CARE_FILE ?? "plants.json";
 const today = process.env.PLANT_CARE_TODAY ?? new Date().toISOString().slice(0, 10);
@@ -18,15 +18,27 @@ function write(plants) {
   writeFileSync(file, `${JSON.stringify(plants, null, 2)}\n`);
 }
 
-function run([command, name, days]) {
-  if (command === "add" && name && days) return write(addPlant(read(), name, Number(days)));
+// The words after a command's usual arguments: none, or exactly `--room <room>`.
+function readRoom(words) {
+  if (words.length === 0) return undefined;
+  const [option, room] = words;
+  if (words.length === 2 && option === "--room" && room) return room;
+  throw new Error(USAGE);
+}
+
+function withRoom({ name, room }) {
+  return room ? `${name} (${room})` : name;
+}
+
+function run([command, name, days, ...rest]) {
+  if (command === "add" && name && days) return write(addPlant(read(), name, Number(days), readRoom(rest)));
   if (command === "water" && name) return write(waterPlant(read(), name, today));
   if (command === "list") {
-    for (const plant of read()) console.log(`${nextWatering(plant, today)}  ${plant.name}`);
+    for (const plant of read()) console.log(`${nextWatering(plant, today)}  ${withRoom(plant)}`);
     return;
   }
   if (command === "due") {
-    for (const plant of duePlants(read(), today)) console.log(plant.name);
+    for (const plant of duePlants(read(), today)) console.log(withRoom(plant));
     return;
   }
   throw new Error(USAGE);

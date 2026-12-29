@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -51,4 +51,49 @@ test("watering an unknown plant is refused", () => {
   const { status, stderr } = plantCare("2026-05-01", "water", "Ficus");
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
+});
+
+test("the list shows the room of a plant that has one", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Living room");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "water", "Cactus");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Monstera (Living room)\n2026-05-31  Cactus\n");
+});
+
+test("the due plants are shown with their rooms, also after watering", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "water", "Monstera", "well");
+  assert.equal(plantCare("2026-05-08", "due").stdout, "Monstera (Kitchen)\nCactus\n");
+});
+
+test("add with anything but a room after the interval shows the usage text and stores nothing", () => {
+  for (const rest of [["--room"], ["--room", ""], ["--room=Kitchen"], ["Kitchen"], ["--room", "Living", "room"]]) {
+    const { status, stderr } = plantCare("2026-05-01", "add", "Monstera", "7", ...rest);
+    assert.equal(status, 1, rest.join(" "));
+    assert.match(stderr, /^plant-care add <name> <days> \[--room <room>\]/, rest.join(" "));
+  }
+  assert.equal(plantCare("2026-05-01", "list").stdout, "");
+});
+
+test("an interval below 1 is refused with its own message", () => {
+  const { status, stderr } = plantCare("2026-05-01", "add", "Monstera", "-3");
+  assert.equal(status, 1);
+  assert.equal(stderr, "The interval is a whole number of days, at least 1\n");
+});
+
+test("a second plant of the same name is refused also in another room", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const { status, stderr } = plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Bathroom");
+  assert.equal(status, 1);
+  assert.equal(stderr, "Monstera is there already\n");
+});
+
+test("a plants file from before rooms works without conversion", () => {
+  const stored = [{ name: "Monstera", interval: 7, lastWatered: "2026-05-01" }];
+  writeFileSync(path.join(folder, "plants.json"), JSON.stringify(stored));
+  assert.equal(plantCare("2026-05-08", "list").stdout, "2026-05-08  Monstera\n");
+  assert.equal(plantCare("2026-05-08", "due").stdout, "Monstera\n");
+  assert.equal(plantCare("2026-05-08", "water", "Monstera").status, 0);
+  assert.equal(plantCare("2026-05-08", "list").stdout, "2026-05-15  Monstera\n");
 });
