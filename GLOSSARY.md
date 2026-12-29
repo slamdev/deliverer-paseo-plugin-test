@@ -27,3 +27,7 @@ _Avoid_: Export, feed, subscription
 **Entry**:
 What a calendar shows, on one date, to say that one plant needs water. Two plants on the same date are two entries.
 _Avoid_: Event, appointment
+
+**Repeating entry**:
+What the calendar file holds for one plant: an entry on its next watering and again after every interval, without an end.
+_Avoid_: Series, recurring event
