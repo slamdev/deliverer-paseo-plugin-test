@@ -19,3 +19,11 @@ _Avoid_: Event, care
 **Due**:
 Said of a plant whose next watering is today or was earlier. A plant that was never watered is due.
 _Avoid_: Overdue, thirsty
+
+**Calendar file**:
+A file that says when each plant needs water next and later, made to be imported into a calendar app.
+_Avoid_: Export, feed, subscription
+
+**Entry**:
+What a calendar shows, on one date, to say that water is needed.
+_Avoid_: Event, appointment
