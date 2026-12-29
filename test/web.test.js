@@ -77,3 +77,10 @@ test("a note with HTML characters is shown as typed", async () => {
   const page = await (await fetch(`${await serve()}plants/Monstera`)).text();
   assert.ok(page.includes("Use &lt;diluted&gt; feed &amp; say &quot;hi&quot; to &#39;it&#39;</p>"), page);
 });
+
+test("line breaks and repeated spaces in a note are shown as typed", async () => {
+  plantCare("add", "Monstera", "7");
+  plantCare("note", "Monstera", "Turn it:\n  every   week");
+  const page = await (await fetch(`${await serve()}plants/Monstera`)).text();
+  assert.match(page, /<p style="[^"]*white-space: pre-wrap[^"]*">Turn it:\n  every   week<\/p>/);
+});
