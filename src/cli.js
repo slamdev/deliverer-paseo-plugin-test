@@ -4,7 +4,7 @@ import { addPlant, duePlants, history, nextWatering, snoozePlant, waterPlant } f
 
 const USAGE = `plant-care add <name> <days>      add a plant and its interval
 plant-care water <name>           note that a plant was watered today
-plant-care snooze <name> <days>   put off the next watering of a plant
+plant-care snooze <name> <days>   set the next watering of a plant to <days> from today
 plant-care history <name>         show the waterings of a plant, the newest first
 plant-care list                   show all plants and when each needs water next
 plant-care due                    show the plants that need water today`;

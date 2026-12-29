@@ -17,7 +17,7 @@ One time a plant was given water, on a date.
 _Avoid_: Event, care
 
 **Snooze**:
-Putting off the next watering of a plant by a number of days, without a watering. The next watering ends it.
+Setting the next watering of a plant to a number of days from today, without a watering. The next watering ends it.
 _Avoid_: Postpone, delay, skip
 
 **Due**:

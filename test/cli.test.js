@@ -74,7 +74,15 @@ test("the list shows the new date of a snoozed plant", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
   plantCare("2026-05-01", "water", "Monstera");
   plantCare("2026-05-02", "snooze", "Monstera", "3");
-  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-11  Monstera\n");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-05  Monstera\n");
+});
+
+test("snoozing a snoozed plant counts the days from today", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-08", "snooze", "Monstera", "10"); // snoozed to 05-18
+  plantCare("2026-05-09", "snooze", "Monstera", "2");
+  assert.equal(plantCare("2026-05-09", "list").stdout, "2026-05-11  Monstera\n");
 });
 
 test("watering ends the snooze", () => {

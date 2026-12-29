@@ -53,10 +53,8 @@ export function history(plants, name) {
 export function snoozePlant(plants, name, days, today) {
   return updatePlant(plants, name, (plant) => {
     if (!Number.isInteger(days) || days < 1) throw new Error("The snooze is a whole number of days, at least 1");
-    const next = nextWatering(plant, today);
-    const from = next > today ? next : today;
-    if (days > (Date.parse(LAST_DATE) - Date.parse(from)) / DAY_MS) throw new Error("The snooze can't go past the year 9999");
-    return { ...plant, snoozedUntil: addDays(from, days), daysLateBeforeSnooze: daysLateOn(plant, today) };
+    if (days > (Date.parse(LAST_DATE) - Date.parse(today)) / DAY_MS) throw new Error("The snooze can't go past the year 9999");
+    return { ...plant, snoozedUntil: addDays(today, days), daysLateBeforeSnooze: daysLateOn(plant, today) };
   });
 }
 
