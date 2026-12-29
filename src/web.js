@@ -27,7 +27,7 @@ function listPage(plants, today) {
 }
 
 function plantPage(plant, today) {
-  const note = plant.note ? `<p style="white-space: pre-wrap">${escapeHtml(plant.note)}</p>` : "<p>No note yet.</p>";
+  const note = plant.note ? `<p style="white-space: pre-wrap; overflow-wrap: anywhere">${escapeHtml(plant.note)}</p>` : "<p>No note yet.</p>";
   return layout(escapeHtml(plant.name), `<p>Next watering: ${nextWatering(plant, today)}</p>\n${note}`);
 }
 

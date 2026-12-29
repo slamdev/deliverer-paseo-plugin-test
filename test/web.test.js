@@ -84,3 +84,10 @@ test("line breaks and repeated spaces in a note are shown as typed", async () =>
   const page = await (await fetch(`${await serve()}plants/Monstera`)).text();
   assert.match(page, /<p style="[^"]*white-space: pre-wrap[^"]*">Turn it:\n  every   week<\/p>/);
 });
+
+test("a very long word in a note wraps", async () => {
+  plantCare("add", "Monstera", "7");
+  plantCare("note", "Monstera", "a".repeat(200));
+  const page = await (await fetch(`${await serve()}plants/Monstera`)).text();
+  assert.match(page, /<p style="[^"]*overflow-wrap: anywhere[^"]*">a{200}<\/p>/);
+});
