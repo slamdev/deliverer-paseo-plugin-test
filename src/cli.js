@@ -22,10 +22,10 @@ function write(plants) {
   writeFileSync(file, `${JSON.stringify(plants, null, 2)}\n`);
 }
 
-function run([command, name, value]) {
+function run([command, name, value, ...rest]) {
   if (command === "add" && name && value) return write(addPlant(read(), name, Number(value)));
   if (command === "water" && name) return write(waterPlant(read(), name, today));
-  if (command === "note" && name && value) return write(notePlant(read(), name, value));
+  if (command === "note" && name && value && rest.length === 0) return write(notePlant(read(), name, value));
   if (command === "list") {
     for (const plant of read()) console.log(`${nextWatering(plant, today)}  ${plant.name}`);
     return;

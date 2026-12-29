@@ -89,3 +89,13 @@ test("an emoji at the limit of a note is one character and stays whole", () => {
   const [plant] = JSON.parse(readFileSync(path.join(folder, "plants.json"), "utf8"));
   assert.equal(plant.note, `${"a".repeat(199)}🌱`);
 });
+
+test("a note without quotes is refused with the usage, and the one before stays", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "note", "Monstera", "Moved to the kitchen");
+  const { status, stderr } = plantCare("2026-05-01", "note", "Monstera", "Turn", "it", "every", "week");
+  assert.equal(status, 1);
+  assert.match(stderr, /^plant-care add <name> <days>/);
+  const [plant] = JSON.parse(readFileSync(path.join(folder, "plants.json"), "utf8"));
+  assert.equal(plant.note, "Moved to the kitchen");
+});
