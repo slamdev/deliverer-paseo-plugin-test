@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { addPlant, duePlants, nextWatering, waterPlant } from "./plants.js";
+import { createWeb } from "./web.js";
 
 const USAGE = `plant-care add <name> <days>   add a plant and its interval
 plant-care water <name>        note that a plant was watered today
 plant-care list                show all plants and when each needs water next
-plant-care due                 show the plants that need water today`;
+plant-care due                 show the plants that need water today
+plant-care serve [port]        show the plants on a web page, on port 8080 unless told otherwise`;
 
 const file = process.env.PLANT_CARE_FILE ?? "plants.json";
 const today = process.env.PLANT_CARE_TODAY ?? new Date().toISOString().slice(0, 10);
@@ -27,6 +30,14 @@ function run([command, name, days]) {
   }
   if (command === "due") {
     for (const plant of duePlants(read(), today)) console.log(plant.name);
+    return;
+  }
+  if (command === "serve") {
+    const photos = path.join(path.dirname(file), "photos");
+    const web = createWeb({ read, today, photos });
+    web.listen(Number(name ?? 8080), "127.0.0.1", () => {
+      console.log(`http://127.0.0.1:${web.address().port}/`);
+    });
     return;
   }
   throw new Error(USAGE);
