@@ -4,7 +4,7 @@ import { addPlant, byName, duePlants, findPlants, nextWatering, waterPlant } fro
 
 const USAGE = `plant-care add <name> <days>   add a plant and its interval
 plant-care water <name>        note that a plant was watered today
-plant-care list                show all plants and when each needs water next
+plant-care list                show all plants by name and when each needs water next
 plant-care find <text>         show the plants with this text in their name
 plant-care due                 show the plants that need water today`;
 

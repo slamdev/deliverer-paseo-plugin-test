@@ -84,3 +84,7 @@ test("upper and lower case count the same when a plant is found", () => {
     assert.equal(plantCare("2026-05-01", "find", text).stdout, "Monstera\n", `find ${text}`);
   }
 });
+
+test("the usage text says that list shows the plants by name", () => {
+  assert.match(plantCare("2026-05-01").stderr, /^plant-care list +show all plants by name and when each needs water next$/m);
+});
