@@ -17,8 +17,9 @@ export function waterPlant(plants, name, today) {
   return plants.map((plant) => {
     if (plant.name !== name) return plant;
     // Lateness is noted now: only now is it known on which day this watering was due.
+    // It is taken from the plant as it was, with its snooze, which this watering ends.
     const daysLate = Math.max(0, (Date.parse(today) - Date.parse(nextWatering(plant, today))) / DAY_MS);
-    return { ...plant, lastWatered: today, waterings: [...wateringsOf(plant), { date: today, daysLate }] };
+    return { ...plant, lastWatered: today, snoozedUntil: undefined, waterings: [...wateringsOf(plant), { date: today, daysLate }] };
   });
 }
 
@@ -32,9 +33,24 @@ export function history(plants, name) {
   return wateringsOf(findPlant(plants, name)).toReversed();
 }
 
+export function snoozePlant(plants, name, days, today) {
+  findPlant(plants, name);
+  if (!Number.isInteger(days) || days < 1) throw new Error("The snooze is a whole number of days, at least 1");
+  return plants.map((plant) => {
+    if (plant.name !== name) return plant;
+    const next = nextWatering(plant, today);
+    return { ...plant, snoozedUntil: addDays(next > today ? next : today, days) };
+  });
+}
+
 export function nextWatering(plant, today) {
+  if (plant.snoozedUntil) return plant.snoozedUntil;
   if (plant.lastWatered === null) return today;
-  return new Date(Date.parse(plant.lastWatered) + plant.interval * DAY_MS).toISOString().slice(0, 10);
+  return addDays(plant.lastWatered, plant.interval);
+}
+
+function addDays(date, days) {
+  return new Date(Date.parse(date) + days * DAY_MS).toISOString().slice(0, 10);
 }
 
 export function duePlants(plants, today) {

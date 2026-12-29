@@ -53,6 +53,53 @@ test("watering an unknown plant is refused", () => {
   assert.equal(stderr, "There is no Ficus\n");
 });
 
+test("a snoozed plant is due from its new date on, not before", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  const { stdout } = plantCare("2026-05-08", "snooze", "Monstera", "3");
+  assert.equal(stdout, "");
+  assert.equal(plantCare("2026-05-10", "due").stdout, "");
+  assert.equal(plantCare("2026-05-11", "due").stdout, "Monstera\n");
+});
+
+test("snoozing an overdue plant counts the days from today", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-20", "snooze", "Monstera", "2");
+  assert.equal(plantCare("2026-05-21", "due").stdout, "");
+  assert.equal(plantCare("2026-05-22", "due").stdout, "Monstera\n");
+});
+
+test("the list shows the new date of a snoozed plant", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-02", "snooze", "Monstera", "3");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-11  Monstera\n");
+});
+
+test("watering ends the snooze", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "snooze", "Monstera", "30");
+  plantCare("2026-05-03", "water", "Monstera");
+  assert.equal(plantCare("2026-05-03", "list").stdout, "2026-05-10  Monstera\n");
+});
+
+test("a snooze of no whole number of at least 1 day is refused", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  for (const days of ["0", "-1", "1.5", "soon"]) {
+    const { status, stderr } = plantCare("2026-05-01", "snooze", "Monstera", days);
+    assert.equal(status, 1);
+    assert.equal(stderr, "The snooze is a whole number of days, at least 1\n");
+  }
+  assert.equal(plantCare("2026-05-01", "due").stdout, "Monstera\n");
+});
+
+test("snoozing an unknown plant is refused", () => {
+  const { status, stderr } = plantCare("2026-05-01", "snooze", "Ficus", "3");
+  assert.equal(status, 1);
+  assert.equal(stderr, "There is no Ficus\n");
+});
+
 test("the history shows every watering, the newest first", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
   plantCare("2026-05-01", "water", "Monstera");
@@ -92,4 +139,21 @@ test("the history of an unknown plant is refused", () => {
   const { status, stderr } = plantCare("2026-05-01", "history", "Ficus");
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
+});
+
+test("a snoozed plant watered on its new date is not late in the history", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-08", "snooze", "Monstera", "3");
+  plantCare("2026-05-11", "water", "Monstera"); // due on 05-08, snoozed to 05-11
+  assert.equal(plantCare("2026-05-11", "history", "Monstera").stdout, "2026-05-11\n2026-05-01\n");
+});
+
+test("a snoozed plant watered after its new date is late from that date on", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-08", "snooze", "Monstera", "3");
+  plantCare("2026-05-13", "water", "Monstera"); // snoozed to 05-11
+  assert.equal(plantCare("2026-05-13", "history", "Monstera").stdout, "2026-05-13  2 days late\n2026-05-01\n");
+  assert.equal(plantCare("2026-05-13", "list").stdout, "2026-05-20  Monstera\n");
 });

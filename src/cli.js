@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { addPlant, duePlants, history, nextWatering, waterPlant } from "./plants.js";
+import { addPlant, duePlants, history, nextWatering, snoozePlant, waterPlant } from "./plants.js";
 
-const USAGE = `plant-care add <name> <days>   add a plant and its interval
-plant-care water <name>        note that a plant was watered today
-plant-care history <name>      show the waterings of a plant, the newest first
-plant-care list                show all plants and when each needs water next
-plant-care due                 show the plants that need water today`;
+const USAGE = `plant-care add <name> <days>      add a plant and its interval
+plant-care water <name>           note that a plant was watered today
+plant-care snooze <name> <days>   put off the next watering of a plant
+plant-care history <name>         show the waterings of a plant, the newest first
+plant-care list                   show all plants and when each needs water next
+plant-care due                    show the plants that need water today`;
 
 const file = process.env.PLANT_CARE_FILE ?? "plants.json";
 const today = process.env.PLANT_CARE_TODAY ?? new Date().toISOString().slice(0, 10);
@@ -22,6 +23,7 @@ function write(plants) {
 function run([command, name, days]) {
   if (command === "add" && name && days) return write(addPlant(read(), name, Number(days)));
   if (command === "water" && name) return write(waterPlant(read(), name, today));
+  if (command === "snooze" && name && days) return write(snoozePlant(read(), name, Number(days), today));
   if (command === "history" && name) {
     for (const { date, daysLate } of history(read(), name)) {
       console.log(daysLate ? `${date}  ${daysLate} ${daysLate === 1 ? "day" : "days"} late` : date);
