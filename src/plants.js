@@ -19,3 +19,7 @@ export function nextWatering(plant, today) {
 export function duePlants(plants, today) {
   return plants.filter((plant) => nextWatering(plant, today) <= today);
 }
+
+export function isOverdue(plant, today) {
+  return nextWatering(plant, today) < today;
+}

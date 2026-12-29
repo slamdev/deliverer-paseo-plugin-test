@@ -9,6 +9,8 @@ node src/cli.js list               # all plants, with the date each needs water 
 node src/cli.js due                # only those that need water today
 ```
 
+`list` shows overdue plants in red. Set `NO_COLOR` to anything to turn the colour off.
+
 The plants are kept in `plants.json` in the current folder, or in the file that `PLANT_CARE_FILE` names.
 
 `npm test` runs the tests.

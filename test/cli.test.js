@@ -16,8 +16,12 @@ afterEach(() => {
 });
 
 function plantCare(today, ...args) {
+  return plantCareWith({ NO_COLOR: undefined }, today, ...args);
+}
+
+function plantCareWith(settings, today, ...args) {
   const cli = path.resolve(import.meta.dirname, "../src/cli.js");
-  const env = { ...process.env, PLANT_CARE_FILE: path.join(folder, "plants.json"), PLANT_CARE_TODAY: today };
+  const env = { ...process.env, PLANT_CARE_FILE: path.join(folder, "plants.json"), PLANT_CARE_TODAY: today, ...settings };
   return spawnSync(process.execPath, [cli, ...args], { env, encoding: "utf8" });
 }
 
@@ -51,4 +55,27 @@ test("watering an unknown plant is refused", () => {
   const { status, stderr } = plantCare("2026-05-01", "water", "Ficus");
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
+});
+
+test("the list shows an overdue plant in red", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-01", "water", "Cactus");
+  assert.equal(
+    plantCare("2026-05-09", "list").stdout,
+    "\u001b[31m2026-05-08  Monstera\u001b[39m\n2026-05-31  Cactus\n",
+  );
+});
+
+test("a plant that needs water today is not overdue", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  assert.equal(plantCare("2026-05-08", "list").stdout, "2026-05-08  Monstera\n");
+});
+
+test("NO_COLOR turns the red off", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "water", "Monstera");
+  assert.equal(plantCareWith({ NO_COLOR: "1" }, "2026-05-09", "list").stdout, "2026-05-08  Monstera\n");
 });
