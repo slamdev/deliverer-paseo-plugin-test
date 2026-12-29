@@ -62,7 +62,7 @@ test("a snoozed plant is due from its new date on, not before", () => {
   assert.equal(plantCare("2026-05-11", "due").stdout, "Monstera\n");
 });
 
-test("snoozing an overdue plant counts the days from today", () => {
+test("snoozing a due plant counts the days from today", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
   plantCare("2026-05-01", "water", "Monstera");
   plantCare("2026-05-20", "snooze", "Monstera", "2");
