@@ -32,11 +32,16 @@ function withRoom({ name, room }) {
 }
 
 function run([command, ...args]) {
-  const [name, days, ...rest] = args;
-  if (command === "add" && name && days) return write(addPlant(read(), name, Number(days), readRoom(rest)));
+  const [name] = args;
+  if (command === "add") {
+    const [, days, ...words] = args;
+    if (name && days) return write(addPlant(read(), name, Number(days), readRoom(words)));
+  }
   if (command === "water" && name) return write(waterPlant(read(), name, today));
-  // `move` has its room where `add` has its number of days.
-  if (command === "move" && name && days && rest.length === 0) return write(movePlant(read(), name, days));
+  if (command === "move") {
+    const [, room, ...extra] = args;
+    if (name && room && extra.length === 0) return write(movePlant(read(), name, room));
+  }
   if (command === "list") {
     for (const plant of plantsInRoom(read(), readRoom(args))) console.log(`${nextWatering(plant, today)}  ${withRoom(plant)}`);
     return;

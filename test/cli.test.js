@@ -106,7 +106,7 @@ test("a plant moved to another room is shown there by list and due", () => {
   assert.equal(plantCare("2026-05-01", "due").stdout, "Monstera (Living room)\n");
 });
 
-test("a plant from before rooms gets one and keeps its interval, last watering and place", () => {
+test("a plant from before rooms gets one and keeps its interval, last watering and position in the list", () => {
   const stored = [
     { name: "Monstera", interval: 7, lastWatered: "2026-05-01" },
     { name: "Cactus", interval: 30, lastWatered: "2026-05-01" },
