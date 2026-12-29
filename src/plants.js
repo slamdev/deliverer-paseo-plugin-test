@@ -26,5 +26,5 @@ export function byName(plants) {
 }
 
 export function findPlants(plants, text) {
-  return plants.filter(({ name }) => name.includes(text.toLowerCase()));
+  return plants.filter(({ name }) => name.toLowerCase().includes(text.toLowerCase()));
 }

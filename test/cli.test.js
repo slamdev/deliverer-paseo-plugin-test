@@ -77,3 +77,10 @@ test("a text that no plant has finds nothing", () => {
   assert.equal(status, 0);
   assert.equal(stdout, "");
 });
+
+test("upper and lower case count the same when a plant is found", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  for (const text of ["Monstera", "mon", "MON"]) {
+    assert.equal(plantCare("2026-05-01", "find", text).stdout, "Monstera\n", `find ${text}`);
+  }
+});
