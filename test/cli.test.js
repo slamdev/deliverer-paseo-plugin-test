@@ -132,6 +132,12 @@ const refused = [
   ["list", "--foo"],
   ["list", "--room"],
   ["due", "--room"],
+  ["move", "Monstera"],
+  ["move", "Monstera", ""],
+  ["move", "Monstera", "Living", "room"],
+  ["move", "Monstera", "Kitchen", "--room", "Kitchen"],
+  ["move", "Monstera", "Kitchen", "--room", ""],
+  ["move", "Ficus"],
 ];
 
 for (const args of refused) {
@@ -151,4 +157,28 @@ test("water, list and due go on ignoring extra words", () => {
   assert.equal(plantCare("2026-05-01", "due", "now").stdout, "Monstera\n");
   assert.equal(plantCare("2026-05-01", "water", "Monstera", "now").status, 0);
   assert.equal(plantCare("2026-05-01", "list", "all").stdout, "2026-05-08  Monstera\n");
+});
+
+test("a moved plant is listed in its new room", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const { status, stdout, stderr } = plantCare("2026-05-01", "move", "Monstera", "Living room");
+  assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: "", stderr: "" });
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Living room)\n");
+});
+
+test("moving an unknown plant is refused", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const before = plantsFile();
+  const { status, stdout, stderr } = plantCare("2026-05-01", "move", "Ficus", "Kitchen");
+  assert.deepEqual({ status, stdout, stderr }, { status: 1, stdout: "", stderr: "There is no Ficus\n" });
+  assert.equal(plantsFile(), before);
+});
+
+test("a move keeps the interval and last watering, and moving to the same room changes nothing", () => {
+  writeFileSync(path.join(folder, "plants.json"), '[{ "name": "Monstera", "interval": 7, "lastWatered": "2026-05-01" }]');
+  assert.equal(plantCare("2026-05-02", "move", "Monstera", "Kitchen").status, 0);
+  assert.deepEqual(JSON.parse(plantsFile()), [{ name: "Monstera", interval: 7, lastWatered: "2026-05-01", room: "Kitchen" }]);
+  const before = plantsFile();
+  assert.equal(plantCare("2026-05-02", "move", "Monstera", "Kitchen").status, 0);
+  assert.equal(plantsFile(), before);
 });
