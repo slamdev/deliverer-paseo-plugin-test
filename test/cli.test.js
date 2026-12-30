@@ -87,14 +87,51 @@ test("a plants file without rooms works as before", () => {
   assert.equal(plantCare("2026-05-08", "list").stdout, "2026-05-15  Monstera\n");
 });
 
+test("the list of one room shows only its plants, matched exactly and in order", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "kitchen");
+  plantCare("2026-05-01", "add", "Ivy", "5", "--room", "Kitchen");
+  const { stdout } = plantCare("2026-05-02", "list", "--room", "Kitchen");
+  assert.equal(stdout, "2026-05-02  Monstera (Kitchen)\n2026-05-02  Ivy (Kitchen)\n");
+});
+
+test("the due plants of one room leave out other rooms and plants that are not due", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "kitchen");
+  plantCare("2026-05-01", "add", "Ivy", "5", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Basil", "2", "--room", "Kitchen");
+  plantCare("2026-05-01", "water", "Ivy");
+  assert.equal(plantCare("2026-05-02", "due", "--room", "Kitchen").stdout, "Monstera (Kitchen)\nBasil (Kitchen)\n");
+});
+
+test("a room that no plant is in shows nothing, also in a file without rooms", () => {
+  writeFileSync(path.join(folder, "plants.json"), '[{ "name": "Monstera", "interval": 7, "lastWatered": null }]');
+  for (const command of ["list", "due"]) {
+    const { status, stdout, stderr } = plantCare("2026-05-01", command, "--room", "Kitchen");
+    assert.deepEqual([status, stdout, stderr], [0, "", ""]);
+  }
+});
+
+test("an empty room name shows all plants", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  assert.equal(
+    plantCare("2026-05-01", "list", "--room", "").stdout,
+    "2026-05-01  Monstera (Kitchen)\n2026-05-01  Cactus\n",
+  );
+  assert.equal(plantCare("2026-05-01", "due", "--room", "").stdout, "Monstera (Kitchen)\nCactus\n");
+});
+
 const refused = [
   ["add", "Ficus", "7", "Kitchen"],
   ["add", "Ficus", "7", "--room"],
   ["add", "Ficus", "-3"],
   ["water", "Monstera", "--room", "Kitchen"],
-  ["list", "--room", "Kitchen"],
-  ["due", "--room", "Kitchen"],
   ["list", "--foo"],
+  ["list", "--room"],
+  ["due", "--room"],
 ];
 
 for (const args of refused) {
