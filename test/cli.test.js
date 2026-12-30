@@ -69,7 +69,7 @@ test("upcoming without a number of days shows the usage text", () => {
   assert.match(stderr, /^plant-care upcoming <days>/m);
 });
 
-test("an overdue plant is upcoming today, and from then on after each interval", () => {
+test("a plant that was due earlier is upcoming today, and from then on after each interval", () => {
   plantCare("2026-04-20", "add", "Monstera", "7");
   plantCare("2026-04-20", "water", "Monstera");
   assert.equal(plantCare("2026-05-01", "upcoming", "10").stdout, "2026-05-01  Monstera\n2026-05-08  Monstera\n");
