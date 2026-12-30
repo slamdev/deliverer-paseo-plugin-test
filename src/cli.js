@@ -31,7 +31,7 @@ function run([command, name, days]) {
     return;
   }
   // For this command, the number of days stands where the others have a name.
-  if (command === "upcoming" && name) {
+  if (command === "upcoming" && name && !Number.isNaN(Number(name))) {
     const count = Number(name);
     const waterings = upcomingWaterings(read(), today, count);
     if (waterings.length === 0) console.log(`Nothing needs water in the next ${count} ${count === 1 ? "day" : "days"}`);

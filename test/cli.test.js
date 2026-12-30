@@ -69,6 +69,13 @@ test("upcoming without a number of days shows the usage text", () => {
   assert.match(stderr, /^plant-care upcoming <days>/m);
 });
 
+test("upcoming with a text that is not a number shows the usage text", () => {
+  const { status, stdout, stderr } = plantCare("2026-05-01", "upcoming", "abc");
+  assert.equal(status, 1);
+  assert.equal(stdout, "");
+  assert.equal(stderr, plantCare("2026-05-01", "upcoming").stderr);
+});
+
 test("a plant that was due earlier is upcoming today, and from then on after each interval", () => {
   plantCare("2026-04-20", "add", "Monstera", "7");
   plantCare("2026-04-20", "water", "Monstera");
