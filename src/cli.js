@@ -32,9 +32,10 @@ function run([command, name, days]) {
   }
   // For this command, the number of days stands where the others have a name.
   if (command === "upcoming" && name) {
-    for (const watering of upcomingWaterings(read(), today, Number(name))) {
-      console.log(`${watering.date}  ${watering.name}`);
-    }
+    const count = Number(name);
+    const waterings = upcomingWaterings(read(), today, count);
+    if (waterings.length === 0) console.log(`Nothing needs water in the next ${count} ${count === 1 ? "day" : "days"}`);
+    for (const watering of waterings) console.log(`${watering.date}  ${watering.name}`);
     return;
   }
   throw new Error(USAGE);

@@ -74,3 +74,10 @@ test("a plant that was due earlier is upcoming today, and from then on after eac
   plantCare("2026-04-20", "water", "Monstera");
   assert.equal(plantCare("2026-05-01", "upcoming", "10").stdout, "2026-05-01  Monstera\n2026-05-08  Monstera\n");
 });
+
+test("upcoming says so when nothing needs water in these days", () => {
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "water", "Cactus");
+  assert.equal(plantCare("2026-05-02", "upcoming", "3").stdout, "Nothing needs water in the next 3 days\n");
+  assert.equal(plantCare("2026-05-02", "upcoming", "1").stdout, "Nothing needs water in the next 1 day\n");
+});
