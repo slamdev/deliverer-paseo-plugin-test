@@ -89,3 +89,49 @@ test("--room without a name or with an empty one is refused, whatever the comman
   }
   assert.equal(plantCare("2026-05-01", "list").stdout, "");
 });
+
+test("a moved plant is listed in its new room, and the move prints nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const { status, stdout, stderr } = plantCare("2026-05-01", "move", "Monstera", "Bath");
+  assert.equal(status, 0);
+  assert.equal(stdout, "");
+  assert.equal(stderr, "");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Bath)\n");
+});
+
+test("moving an unknown plant is refused", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  const { status, stderr } = plantCare("2026-05-01", "move", "Ficus", "Bath");
+  assert.equal(status, 1);
+  assert.equal(stderr, "There is no Ficus\n");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera\n");
+});
+
+test("a move changes only the room, not the next watering or the order of the list", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-02", "move", "Monstera", "Bath");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera (Bath)\n2026-05-02  Cactus\n");
+});
+
+test("moving a plant to the room it is in leaves the list as it was", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const { status, stdout } = plantCare("2026-05-01", "move", "Monstera", "Kitchen");
+  assert.equal(status, 0);
+  assert.equal(stdout, "");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Kitchen)\n");
+});
+
+test("move without a name or a room, or with an empty one, prints the help text", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const help = plantCare("2026-05-01").stderr;
+  assert.match(help, /^plant-care move <name> <room>/m);
+  const commands = [["move"], ["move", "Monstera"], ["move", "", "Bath"], ["move", "Monstera", ""], ["move", "Monstera", "--room", "Bath"]];
+  for (const command of commands) {
+    const { status, stderr } = plantCare("2026-05-01", ...command);
+    assert.equal(status, 1);
+    assert.equal(stderr, help);
+    assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Kitchen)\n");
+  }
+});
