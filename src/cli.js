@@ -2,10 +2,10 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { addPlant, duePlants, nextWatering, waterPlant } from "./plants.js";
 
-const USAGE = `plant-care add <name> <days>   add a plant and its interval
-plant-care water <name>        note that a plant was watered today
-plant-care list                show all plants and when each needs water next
-plant-care due                 show the plants that need water today`;
+const USAGE = `plant-care add <name> <days> [--room <room>]   add a plant, its interval and its room
+plant-care water <name>                        note that a plant was watered today
+plant-care list                                show all plants and when each needs water next
+plant-care due                                 show the plants that need water today`;
 
 const file = process.env.PLANT_CARE_FILE ?? "plants.json";
 const today = process.env.PLANT_CARE_TODAY ?? new Date().toISOString().slice(0, 10);
@@ -18,11 +18,29 @@ function write(plants) {
   writeFileSync(file, `${JSON.stringify(plants, null, 2)}\n`);
 }
 
-function run([command, name, days]) {
-  if (command === "add" && name && days) return write(addPlant(read(), name, Number(days)));
+// Takes `--room` and the name after it out of the arguments; what is left is read by position.
+function separateRoom(args) {
+  const words = [];
+  let room;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--room") {
+      room = args[++i];
+      if (!room) throw new Error("--room needs the name of a room");
+    } else words.push(args[i]);
+  }
+  return { words, room };
+}
+
+function run(args) {
+  const { words, room } = separateRoom(args);
+  const [command, name, days] = words;
+  if (command === "add" && name && days) return write(addPlant(read(), name, Number(days), room));
   if (command === "water" && name) return write(waterPlant(read(), name, today));
   if (command === "list") {
-    for (const plant of read()) console.log(`${nextWatering(plant, today)}  ${plant.name}`);
+    for (const plant of read()) {
+      const suffix = plant.room === undefined ? "" : ` (${plant.room})`;
+      console.log(`${nextWatering(plant, today)}  ${plant.name}${suffix}`);
+    }
     return;
   }
   if (command === "due") {
