@@ -182,3 +182,22 @@ test("a move keeps the interval and last watering, and moving to the same room c
   assert.equal(plantCare("2026-05-02", "move", "Monstera", "Kitchen").status, 0);
   assert.equal(plantsFile(), before);
 });
+
+const refusedWithMessage = [
+  [["add", "Monstera", "3"], "Monstera is there already"],
+  [["water", "Ficus"], "There is no Ficus"],
+  ...["abc", "0", "1.5"].map((days) => [
+    ["add", "Ficus", days, "--room", "Kitchen"],
+    "The interval is a whole number of days, at least 1",
+  ]),
+];
+
+for (const [args, message] of refusedWithMessage) {
+  test(`${args.join(" ")} is refused and saves nothing`, () => {
+    plantCare("2026-05-01", "add", "Monstera", "7");
+    const before = plantsFile();
+    const { status, stdout, stderr } = plantCare("2026-05-01", ...args);
+    assert.deepEqual({ status, stdout, stderr }, { status: 1, stdout: "", stderr: `${message}\n` });
+    assert.equal(plantsFile(), before);
+  });
+}

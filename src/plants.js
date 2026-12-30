@@ -6,14 +6,17 @@ export function addPlant(plants, name, interval, room) {
   return [...plants, { name, interval, lastWatered: null, ...(room && { room }) }];
 }
 
-export function waterPlant(plants, name, today) {
+function updatePlant(plants, name, changes) {
   if (!plants.some((plant) => plant.name === name)) throw new Error(`There is no ${name}`);
-  return plants.map((plant) => (plant.name === name ? { ...plant, lastWatered: today } : plant));
+  return plants.map((plant) => (plant.name === name ? { ...plant, ...changes } : plant));
+}
+
+export function waterPlant(plants, name, today) {
+  return updatePlant(plants, name, { lastWatered: today });
 }
 
 export function movePlant(plants, name, room) {
-  if (!plants.some((plant) => plant.name === name)) throw new Error(`There is no ${name}`);
-  return plants.map((plant) => (plant.name === name ? { ...plant, room } : plant));
+  return updatePlant(plants, name, { room });
 }
 
 export function nextWatering(plant, today) {

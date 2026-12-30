@@ -38,13 +38,10 @@ function readWords(args) {
 
 function run(args) {
   const { values, positionals } = readWords(args);
-  const [command, name, days, ...extra] = positionals;
-  if (command === "add" && name && days && extra.length === 0) {
-    return write(addPlant(read(), name, Number(days), values.room));
+  const [command, name, value, ...extra] = positionals;
+  if (command === "add" && name && value && extra.length === 0) {
+    return write(addPlant(read(), name, Number(value), values.room));
   }
-  if (!["add", "list", "due"].includes(command) && values.room !== undefined) throw new Error(USAGE);
-  if (command === "move" && name && days && extra.length === 0) return write(movePlant(read(), name, days));
-  if (command === "water" && name) return write(waterPlant(read(), name, today));
   if (command === "list") {
     for (const plant of read().filter(inRoom(values.room))) console.log(`${nextWatering(plant, today)}  ${label(plant)}`);
     return;
@@ -53,6 +50,10 @@ function run(args) {
     for (const plant of duePlants(read(), today).filter(inRoom(values.room))) console.log(label(plant));
     return;
   }
+  // Every command that takes --room stands above this line.
+  if (values.room !== undefined) throw new Error(USAGE);
+  if (command === "move" && name && value && extra.length === 0) return write(movePlant(read(), name, value));
+  if (command === "water" && name) return write(waterPlant(read(), name, today));
   throw new Error(USAGE);
 }
 
