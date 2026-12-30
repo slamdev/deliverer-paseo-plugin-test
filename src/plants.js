@@ -29,7 +29,8 @@ export function upcomingWaterings(plants, today, days) {
   const end = addDays(today, days);
   const waterings = [];
   for (const plant of plants) {
-    for (let date = nextWatering(plant, today); date < end; date = addDays(date, plant.interval)) {
+    const next = nextWatering(plant, today);
+    for (let date = next < today ? today : next; date < end; date = addDays(date, plant.interval)) {
       waterings.push({ date, name: plant.name });
     }
   }
