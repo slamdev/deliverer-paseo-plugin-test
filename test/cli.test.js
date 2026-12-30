@@ -89,3 +89,44 @@ test("--room without a name or with an empty one is refused, whatever the comman
   }
   assert.equal(plantCare("2026-05-01", "list").stdout, "");
 });
+
+test("the list of one room shows only its plants, with the same lines and in the same order", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Bath");
+  plantCare("2026-05-01", "add", "Basil", "2", "--room", "Kitchen");
+  plantCare("2026-05-01", "water", "Basil");
+  const { status, stdout } = plantCare("2026-05-02", "list", "--room", "Kitchen");
+  assert.equal(status, 0);
+  assert.equal(stdout, "2026-05-02  Monstera (Kitchen)\n2026-05-03  Basil (Kitchen)\n");
+});
+
+test("the due plants of one room are only those of that room that are due, by name", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Bath");
+  plantCare("2026-05-01", "add", "Basil", "2", "--room", "Kitchen");
+  plantCare("2026-05-01", "water", "Basil");
+  const { status, stdout } = plantCare("2026-05-02", "due", "--room", "Kitchen");
+  assert.equal(status, 0);
+  assert.equal(stdout, "Monstera\n");
+});
+
+test("rooms are compared exactly, and a room with no plants in it shows nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  for (const command of ["list", "due"]) {
+    for (const room of ["kitchen", "Attic"]) {
+      const { status, stdout, stderr } = plantCare("2026-05-01", command, "--room", room);
+      assert.equal(status, 0);
+      assert.equal(stdout, "");
+      assert.equal(stderr, "");
+    }
+  }
+});
+
+test("without --room, list and due show all plants, and surplus words are ignored", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  assert.equal(plantCare("2026-05-01", "due").stdout, "Monstera\nCactus\n");
+  assert.equal(plantCare("2026-05-01", "list", "Kitchen").stdout, "2026-05-01  Monstera (Kitchen)\n2026-05-01  Cactus\n");
+});
