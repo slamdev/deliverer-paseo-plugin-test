@@ -16,6 +16,11 @@ export function nextWatering(plant, today) {
   return new Date(Date.parse(plant.lastWatered) + plant.interval * DAY_MS).toISOString().slice(0, 10);
 }
 
+export function plantsInRoom(plants, room) {
+  if (room === undefined) return plants;
+  return plants.filter((plant) => plant.room === room);
+}
+
 export function duePlants(plants, today) {
   return plants.filter((plant) => nextWatering(plant, today) <= today);
 }

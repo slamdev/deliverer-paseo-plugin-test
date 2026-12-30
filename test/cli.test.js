@@ -96,3 +96,47 @@ test("the usage text shows --room on add", () => {
   assert.equal(status, 1);
   assert.match(stderr, /plant-care add <name> <days> \[--room <room>\]/);
 });
+
+test("list --room shows only the plants of that room, in the order of adding", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "kitchen");
+  plantCare("2026-05-01", "add", "Aloe", "14", "--room", "Kitchen");
+  assert.equal(
+    plantCare("2026-05-01", "list", "--room", "Kitchen").stdout,
+    "2026-05-01  Monstera (Kitchen)\n2026-05-01  Aloe (Kitchen)\n",
+  );
+});
+
+test("due --room prints only the names of the due plants in that room", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "kitchen");
+  plantCare("2026-05-01", "add", "Aloe", "14", "--room", "Kitchen");
+  plantCare("2026-05-01", "water", "Aloe");
+  assert.equal(plantCare("2026-05-02", "due", "--room", "Kitchen").stdout, "Monstera\n");
+});
+
+test("a room that no plant is in gives no output and succeeds, also with an empty name", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  for (const command of ["list", "due"]) {
+    for (const room of ["Bathroom", ""]) {
+      const { status, stdout, stderr } = plantCare("2026-05-01", command, "--room", room);
+      assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: "", stderr: "" });
+    }
+  }
+});
+
+test("list and due without --room cover plants with and without a room", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Kitchen)\n2026-05-01  Cactus\n");
+  assert.equal(plantCare("2026-05-01", "due").stdout, "Monstera\nCactus\n");
+});
+
+test("the usage text shows --room on list and due", () => {
+  const { stderr } = plantCare("2026-05-01");
+  assert.match(stderr, /plant-care list \[--room <room>\]/);
+  assert.match(stderr, /plant-care due \[--room <room>\]/);
+});
