@@ -7,7 +7,7 @@ node src/cli.js add Monstera 7     # water it every 7 days
 node src/cli.js water Monstera     # watered today
 node src/cli.js list               # all plants, with the date each needs water next
 node src/cli.js due                # only those that need water today
-node src/cli.js upcoming 14        # every watering in the next 14 days with its date, today included, so that you can plan ahead
+node src/cli.js upcoming 14        # every watering in the next 14 days
 ```
 
 The plants are kept in `plants.json` in the current folder, or in the file that `PLANT_CARE_FILE` names.
