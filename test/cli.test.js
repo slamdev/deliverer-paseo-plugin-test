@@ -96,3 +96,44 @@ test("the usage text shows --room on add", () => {
   assert.equal(status, 1);
   assert.match(stderr, /plant-care add <name> <days> \[--room <room>\]/);
 });
+
+test("move puts a plant in another room", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Living room");
+  const { status, stdout } = plantCare("2026-05-01", "move", "Monstera", "Kitchen");
+  assert.equal(status, 0);
+  assert.equal(stdout, "");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Kitchen)\n");
+});
+
+test("moving an unknown plant is refused", () => {
+  const { status, stderr } = plantCare("2026-05-01", "move", "Ficus", "Kitchen");
+  assert.equal(status, 1);
+  assert.equal(stderr, "There is no Ficus\n");
+});
+
+test("move without a room, or with an empty one, is refused with the usage text and changes nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Living room");
+  for (const rest of [[], [""], ["--room", "Kitchen"]]) {
+    const { status, stdout, stderr } = plantCare("2026-05-01", "move", "Monstera", ...rest);
+    assert.equal(status, 1);
+    assert.equal(stdout, "");
+    assert.match(stderr, /plant-care move <name> <room>/);
+  }
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Living room)\n");
+});
+
+test("a move keeps the plant's interval, last watering and place in the list", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-02", "move", "Monstera", "Kitchen");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera (Kitchen)\n2026-05-02  Cactus\n");
+});
+
+test("moving a plant to the room it is in succeeds", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const { status, stdout } = plantCare("2026-05-01", "move", "Monstera", "Kitchen");
+  assert.equal(status, 0);
+  assert.equal(stdout, "");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Kitchen)\n");
+});
