@@ -21,6 +21,13 @@ function plantCare(today, ...args) {
   return spawnSync(process.execPath, [cli, ...args], { env, encoding: "utf8" });
 }
 
+function addPlantsInAndOutOfKitchen() {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "kitchen");
+  plantCare("2026-05-01", "add", "Aloe", "14", "--room", "Kitchen");
+}
+
 test("a plant that was never watered is due", () => {
   plantCare("2026-05-01", "add", "Monstera", "7");
   assert.equal(plantCare("2026-05-01", "due").stdout, "Monstera\n");
@@ -74,6 +81,20 @@ test("--room with nothing after it is refused and changes nothing", () => {
   assert.equal(plantCare("2026-05-01", "list").stdout, "");
 });
 
+test("an unknown option, also a number with a dash, is refused by name and changes nothing", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  for (const [option, args] of [
+    ["--foo", ["list", "--foo"]],
+    ["-1", ["add", "Fern", "-1"]],
+  ]) {
+    const { status, stdout, stderr } = plantCare("2026-05-01", ...args);
+    assert.equal(status, 1);
+    assert.equal(stdout, "");
+    assert.ok(stderr.includes(`'${option}'`), stderr);
+  }
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera\n");
+});
+
 test("an empty name after --room stores no room", () => {
   const { status } = plantCare("2026-05-01", "add", "Monstera", "7", "--room", "");
   assert.equal(status, 0);
@@ -98,10 +119,7 @@ test("the usage text shows --room on add", () => {
 });
 
 test("list --room shows only the plants of that room, in the order of adding", () => {
-  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
-  plantCare("2026-05-01", "add", "Cactus", "30");
-  plantCare("2026-05-01", "add", "Fern", "3", "--room", "kitchen");
-  plantCare("2026-05-01", "add", "Aloe", "14", "--room", "Kitchen");
+  addPlantsInAndOutOfKitchen();
   assert.equal(
     plantCare("2026-05-01", "list", "--room", "Kitchen").stdout,
     "2026-05-01  Monstera (Kitchen)\n2026-05-01  Aloe (Kitchen)\n",
@@ -109,10 +127,7 @@ test("list --room shows only the plants of that room, in the order of adding", (
 });
 
 test("due --room prints only the names of the due plants in that room", () => {
-  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
-  plantCare("2026-05-01", "add", "Cactus", "30");
-  plantCare("2026-05-01", "add", "Fern", "3", "--room", "kitchen");
-  plantCare("2026-05-01", "add", "Aloe", "14", "--room", "Kitchen");
+  addPlantsInAndOutOfKitchen();
   plantCare("2026-05-01", "water", "Aloe");
   assert.equal(plantCare("2026-05-02", "due", "--room", "Kitchen").stdout, "Monstera\n");
 });

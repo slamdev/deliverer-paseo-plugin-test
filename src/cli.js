@@ -22,10 +22,10 @@ function write(plants) {
 
 function run(args) {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { room: { type: "string" } } });
-  const [command, name, days] = positionals;
-  if (command === "add" && name && days) return write(addPlant(read(), name, Number(days), values.room));
+  const [command, name, daysOrRoom] = positionals;
+  if (command === "add" && name && daysOrRoom) return write(addPlant(read(), name, Number(daysOrRoom), values.room));
   if (command === "water" && name) return write(waterPlant(read(), name, today));
-  if (command === "move" && name && positionals[2]) return write(movePlant(read(), name, positionals[2]));
+  if (command === "move" && name && daysOrRoom) return write(movePlant(read(), name, daysOrRoom));
   if (command === "list") {
     for (const plant of plantsInRoom(read(), values.room)) {
       const room = plant.room ? ` (${plant.room})` : "";
