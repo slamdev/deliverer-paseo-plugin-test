@@ -8,6 +8,8 @@ node src/cli.js add Fern 3 --room "Living room"  # a plant in a room
 node src/cli.js water Monstera                  # watered today
 node src/cli.js list                            # all plants, with the date each needs water next
 node src/cli.js due                             # only those that need water today
+node src/cli.js list --room Kitchen             # only the plants in one room
+node src/cli.js due --room Kitchen              # only those in one room that need water today
 ```
 
 `list` and `due` show a plant's room in brackets after its name.
