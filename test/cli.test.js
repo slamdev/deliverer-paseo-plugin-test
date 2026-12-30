@@ -72,6 +72,15 @@ test("a room name is kept as typed, even if it begins with a dash", () => {
   assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (- attic )\n");
 });
 
+test("--room may also stand before the command", () => {
+  const { status, stdout } = plantCare("2026-05-01", "--room", "Kitchen", "add", "Monstera", "7");
+  assert.equal(status, 0);
+  assert.equal(stdout, "");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  assert.equal(plantCare("2026-05-01", "--room", "Kitchen", "list").stdout, "2026-05-01  Monstera (Kitchen)\n");
+  assert.equal(plantCare("2026-05-01", "--room", "Kitchen", "due").stdout, "Monstera\n");
+});
+
 test("an interval below 1 is refused, also one that begins with a dash", () => {
   const { status, stderr } = plantCare("2026-05-01", "add", "M", "-3");
   assert.equal(status, 1);
@@ -136,23 +145,24 @@ test("move without a name or a room, or with an empty one, prints the help text"
   }
 });
 
-test("the list of one room shows only its plants, with the same lines and in the same order", () => {
+// Two plants in the kitchen, of which Basil was watered, one in the bath and one without a room.
+function addPlantsInRooms() {
   plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
   plantCare("2026-05-01", "add", "Cactus", "30");
   plantCare("2026-05-01", "add", "Fern", "3", "--room", "Bath");
   plantCare("2026-05-01", "add", "Basil", "2", "--room", "Kitchen");
   plantCare("2026-05-01", "water", "Basil");
+}
+
+test("the list of one room shows only its plants, with the same lines and in the same order", () => {
+  addPlantsInRooms();
   const { status, stdout } = plantCare("2026-05-02", "list", "--room", "Kitchen");
   assert.equal(status, 0);
   assert.equal(stdout, "2026-05-02  Monstera (Kitchen)\n2026-05-03  Basil (Kitchen)\n");
 });
 
 test("the due plants of one room are only those of that room that are due, by name", () => {
-  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
-  plantCare("2026-05-01", "add", "Cactus", "30");
-  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Bath");
-  plantCare("2026-05-01", "add", "Basil", "2", "--room", "Kitchen");
-  plantCare("2026-05-01", "water", "Basil");
+  addPlantsInRooms();
   const { status, stdout } = plantCare("2026-05-02", "due", "--room", "Kitchen");
   assert.equal(status, 0);
   assert.equal(stdout, "Monstera\n");

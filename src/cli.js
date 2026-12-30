@@ -36,7 +36,8 @@ function run(args) {
   const { words, room } = separateRoom(args);
   const [command, name, days] = words;
   if (command === "add" && name && days) return write(addPlant(read(), name, Number(days), room));
-  if (command === "move" && name && words[2]) return write(movePlant(read(), name, words[2]));
+  const targetRoom = words[2]; // of `move`, where `add` has its days
+  if (command === "move" && name && targetRoom) return write(movePlant(read(), name, targetRoom));
   if (command === "water" && name) return write(waterPlant(read(), name, today));
   if (command === "list") {
     for (const plant of plantsInRoom(read(), room)) {
