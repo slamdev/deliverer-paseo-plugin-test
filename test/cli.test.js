@@ -52,3 +52,19 @@ test("watering an unknown plant is refused", () => {
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
 });
+
+test("the upcoming waterings are shown by date, today included", () => {
+  plantCare("2026-05-01", "add", "Monstera", "3");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "water", "Monstera");
+  assert.equal(
+    plantCare("2026-05-01", "upcoming", "7").stdout,
+    "2026-05-01  Cactus\n2026-05-04  Monstera\n2026-05-07  Monstera\n",
+  );
+});
+
+test("upcoming without a number of days shows the usage text", () => {
+  const { status, stderr } = plantCare("2026-05-01", "upcoming");
+  assert.equal(status, 1);
+  assert.match(stderr, /^plant-care upcoming <days>/m);
+});

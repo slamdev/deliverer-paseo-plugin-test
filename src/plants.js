@@ -1,4 +1,8 @@
-const DAY_MS = 24 * 60 * 60 * 1000;
+function addDays(date, days) {
+  const day = new Date(date);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+}
 
 export function addPlant(plants, name, interval) {
   if (plants.some((plant) => plant.name === name)) throw new Error(`${name} is there already`);
@@ -13,9 +17,21 @@ export function waterPlant(plants, name, today) {
 
 export function nextWatering(plant, today) {
   if (plant.lastWatered === null) return today;
-  return new Date(Date.parse(plant.lastWatered) + plant.interval * DAY_MS).toISOString().slice(0, 10);
+  return addDays(plant.lastWatered, plant.interval);
 }
 
 export function duePlants(plants, today) {
   return plants.filter((plant) => nextWatering(plant, today) <= today);
+}
+
+/** Every watering from today on, for this number of days, in the order of their dates. */
+export function upcomingWaterings(plants, today, days) {
+  const end = addDays(today, days);
+  const waterings = [];
+  for (const plant of plants) {
+    for (let date = nextWatering(plant, today); date < end; date = addDays(date, plant.interval)) {
+      waterings.push({ date, name: plant.name });
+    }
+  }
+  return waterings.sort((one, other) => one.date.localeCompare(other.date));
 }
