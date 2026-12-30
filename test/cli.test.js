@@ -52,3 +52,40 @@ test("watering an unknown plant is refused", () => {
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
 });
+
+test("the list shows the room of a plant after its name", () => {
+  const { status, stdout } = plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  assert.equal(status, 0);
+  assert.equal(stdout, "");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "water", "Cactus");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Monstera (Kitchen)\n2026-05-31  Cactus\n");
+});
+
+test("a room of several words may stand before the plant", () => {
+  plantCare("2026-05-01", "add", "--room", "Living Room", "Monstera", "7");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Living Room)\n");
+});
+
+test("a room name is kept as typed, even if it begins with a dash", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "- attic ");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (- attic )\n");
+});
+
+test("an interval below 1 is refused, also one that begins with a dash", () => {
+  const { status, stderr } = plantCare("2026-05-01", "add", "M", "-3");
+  assert.equal(status, 1);
+  assert.equal(stderr, "The interval is a whole number of days, at least 1\n");
+});
+
+test("--room without a name or with an empty one is refused, whatever the command", () => {
+  const commands = [["add", "Monstera", "7"], ["list"], ["water", "Monstera"], ["prune"], []];
+  for (const command of commands) {
+    for (const room of [["--room"], ["--room", ""]]) {
+      const { status, stderr } = plantCare("2026-05-01", ...command, ...room);
+      assert.equal(status, 1);
+      assert.equal(stderr, "--room needs the name of a room\n");
+    }
+  }
+  assert.equal(plantCare("2026-05-01", "list").stdout, "");
+});
