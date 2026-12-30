@@ -52,3 +52,47 @@ test("watering an unknown plant is refused", () => {
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
 });
+
+test("the list shows the room of each plant that has one, in the order of adding", () => {
+  const added = plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Living room");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  assert.equal(added.status, 0);
+  assert.equal(added.stdout, "");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Monstera (Living room)\n2026-05-02  Cactus\n");
+});
+
+test("watering a plant keeps its room", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Living room");
+  plantCare("2026-05-01", "water", "Monstera");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera (Living room)\n");
+});
+
+test("--room with nothing after it is refused and changes nothing", () => {
+  const { status, stderr } = plantCare("2026-05-01", "add", "Monstera", "7", "--room");
+  assert.equal(status, 1);
+  assert.match(stderr, /^Option '--room <value>' argument missing\n$/);
+  assert.equal(plantCare("2026-05-01", "list").stdout, "");
+});
+
+test("an empty name after --room stores no room", () => {
+  const { status } = plantCare("2026-05-01", "add", "Monstera", "7", "--room", "");
+  assert.equal(status, 0);
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera\n");
+});
+
+test("list and due accept --room", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Living room");
+  assert.equal(plantCare("2026-05-01", "list", "--room", "Living room").stdout, "2026-05-01  Monstera (Living room)\n");
+  assert.equal(plantCare("2026-05-01", "due", "--room", "Living room").stdout, "Monstera\n");
+});
+
+test("due prints names only", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Living room");
+  assert.equal(plantCare("2026-05-01", "due").stdout, "Monstera\n");
+});
+
+test("the usage text shows --room on add", () => {
+  const { status, stderr } = plantCare("2026-05-01");
+  assert.equal(status, 1);
+  assert.match(stderr, /plant-care add <name> <days> \[--room <room>\]/);
+});
