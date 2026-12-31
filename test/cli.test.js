@@ -103,3 +103,53 @@ test("a plants.json without rooms works with list, due and water", () => {
   assert.equal(plantCare("2026-05-01", "water", "Monstera").status, 0);
   assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera\n");
 });
+
+test("moving a plant to another room shows it in the new room", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const moved = plantCare("2026-05-01", "move", "Monstera", "Living room");
+  assert.equal(moved.status, 0);
+  assert.equal(moved.stdout, "");
+  assert.equal(moved.stderr, "");
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Living room)\n");
+});
+
+test("moving an unknown plant is refused", () => {
+  const { status, stderr } = plantCare("2026-05-01", "move", "Ficus", "Kitchen");
+  assert.equal(status, 1);
+  assert.equal(stderr, "There is no Ficus\n");
+});
+
+for (const [what, ...room] of [["missing"], ["empty", ""]]) {
+  test(`moving a plant with ${what === "empty" ? "an" : "a"} ${what} room name gives the usage text and moves nothing`, () => {
+    plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+    for (const name of ["Monstera", "Ficus"]) {
+      const { status, stderr } = plantCare("2026-05-01", "move", name, ...room);
+      assert.equal(status, 1);
+      assert.match(stderr, /^plant-care add <name>.*\n(.*\n)*plant-care move <name> <room> /);
+    }
+    assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Kitchen)\n");
+  });
+}
+
+test("moving gives a first room to a plant from a plants.json without rooms", () => {
+  const plants = [{ name: "Monstera", interval: 7, lastWatered: null }];
+  writeFileSync(path.join(folder, "plants.json"), JSON.stringify(plants));
+  assert.equal(plantCare("2026-05-01", "move", "Monstera", "Kitchen").status, 0);
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Kitchen)\n");
+});
+
+test("moving a plant to the room it is already in succeeds", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  assert.equal(plantCare("2026-05-01", "move", "Monstera", "Kitchen").status, 0);
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Kitchen)\n");
+});
+
+test("a moved plant keeps its interval, last watering and place in the list", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "water", "Monstera");
+  plantCare("2026-05-02", "move", "Monstera", "Kitchen");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera (Kitchen)\n2026-05-02  Cactus\n");
+  plantCare("2026-05-08", "water", "Monstera");
+  assert.equal(plantCare("2026-05-08", "list").stdout, "2026-05-15  Monstera (Kitchen)\n2026-05-08  Cactus\n");
+});

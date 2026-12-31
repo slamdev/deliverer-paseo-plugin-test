@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { addPlant, duePlants, nextWatering, waterPlant } from "./plants.js";
+import { addPlant, duePlants, movePlant, nextWatering, waterPlant } from "./plants.js";
 
 const USAGE = `plant-care add <name> <days> [--room <room>]   add a plant and its interval, in a room if given
 plant-care water <name>                        note that a plant was watered today
+plant-care move <name> <room>                  note that a plant now stands in another room
 plant-care list                                show all plants and when each needs water next
 plant-care due                                 show the plants that need water today`;
 
@@ -30,6 +31,7 @@ function run(args) {
   const badRoom = values.room === true || values.room === "";
   if (command === "add" && name && days && !badRoom) return write(addPlant(read(), name, Number(days), values.room));
   if (command === "water" && name) return write(waterPlant(read(), name, today));
+  if (command === "move" && name && positionals[2]) return write(movePlant(read(), name, positionals[2]));
   if (command === "list") {
     for (const plant of read()) console.log(`${nextWatering(plant, today)}  ${label(plant)}`);
     return;
