@@ -144,21 +144,31 @@ test("moving a plant to the room it is already in succeeds", () => {
   assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera (Kitchen)\n");
 });
 
-test("a moved plant keeps its interval, last watering and place in the list", () => {
-  plantCare("2026-05-01", "add", "Monstera", "7");
-  plantCare("2026-05-01", "add", "Cactus", "30");
-  plantCare("2026-05-01", "water", "Monstera");
-  plantCare("2026-05-02", "move", "Monstera", "Kitchen");
-  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera (Kitchen)\n2026-05-02  Cactus\n");
-  plantCare("2026-05-08", "water", "Monstera");
-  assert.equal(plantCare("2026-05-08", "list").stdout, "2026-05-15  Monstera (Kitchen)\n2026-05-08  Cactus\n");
-});
+for (const [which, ...option] of [
+  ["a first"],
+  ["another", "--room", "Balcony"],
+  ["the same", "--room", "Kitchen"],
+]) {
+  test(`a plant moved to ${which} room keeps its interval, last watering and place in the list`, () => {
+    plantCare("2026-05-01", "add", "Monstera", "7", ...option);
+    plantCare("2026-05-01", "add", "Cactus", "30");
+    plantCare("2026-05-01", "water", "Monstera");
+    plantCare("2026-05-02", "move", "Monstera", "Kitchen");
+    assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera (Kitchen)\n2026-05-02  Cactus\n");
+    plantCare("2026-05-08", "water", "Monstera");
+    assert.equal(plantCare("2026-05-08", "list").stdout, "2026-05-15  Monstera (Kitchen)\n2026-05-08  Cactus\n");
+  });
+}
 
-test("the list of one room shows only its plants, matching the name exactly", () => {
+function addPlantsInRooms() {
   plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
   plantCare("2026-05-01", "add", "Cactus", "30");
   plantCare("2026-05-01", "add", "Ivy", "5", "--room", "kitchen");
   plantCare("2026-05-01", "add", "Fern", "3", "--room", "Kitchen");
+}
+
+test("the list of one room shows only its plants, matching the name exactly", () => {
+  addPlantsInRooms();
   assert.equal(
     plantCare("2026-05-01", "list", "--room", "Kitchen").stdout,
     "2026-05-01  Monstera (Kitchen)\n2026-05-01  Fern (Kitchen)\n",
@@ -166,10 +176,7 @@ test("the list of one room shows only its plants, matching the name exactly", ()
 });
 
 test("the due plants of one room leave out other rooms and plants that are not due", () => {
-  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
-  plantCare("2026-05-01", "add", "Cactus", "30");
-  plantCare("2026-05-01", "add", "Ivy", "5", "--room", "kitchen");
-  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Kitchen");
+  addPlantsInRooms();
   plantCare("2026-05-01", "water", "Fern");
   assert.equal(plantCare("2026-05-02", "due", "--room", "Kitchen").stdout, "Monstera (Kitchen)\n");
 });
@@ -194,3 +201,18 @@ for (const command of ["list", "due"]) {
     });
   }
 }
+
+test("a number of days that starts with - gives the usage text and adds nothing", () => {
+  const { status, stderr } = plantCare("2026-05-01", "add", "Monstera", "-1");
+  assert.equal(status, 1);
+  assert.match(stderr, /^plant-care add <name> <days> \[--room <room>\]/);
+  assert.equal(plantCare("2026-05-01", "list").stdout, "");
+});
+
+test("watering with --room waters the plant and leaves its room as it was", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Bathroom");
+  const { status, stderr } = plantCare("2026-05-01", "water", "Monstera", "--room", "Kitchen");
+  assert.equal(status, 0);
+  assert.equal(stderr, "");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera (Bathroom)\n");
+});

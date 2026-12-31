@@ -27,11 +27,11 @@ function label({ name, room }) {
 function run(args) {
   const options = { room: { type: "string" } };
   const { positionals, values } = parseArgs({ args, options, strict: false, allowPositionals: true });
-  const [command, name, days] = positionals;
+  const [command, name, daysOrRoom] = positionals;
   const badRoom = values.room === true || values.room === "";
-  if (command === "add" && name && days && !badRoom) return write(addPlant(read(), name, Number(days), values.room));
+  if (command === "add" && name && daysOrRoom && !badRoom) return write(addPlant(read(), name, Number(daysOrRoom), values.room));
   if (command === "water" && name) return write(waterPlant(read(), name, today));
-  if (command === "move" && name && positionals[2]) return write(movePlant(read(), name, positionals[2]));
+  if (command === "move" && name && daysOrRoom) return write(movePlant(read(), name, daysOrRoom));
   if (command === "list" && !badRoom) {
     for (const plant of plantsInRoom(read(), values.room)) console.log(`${nextWatering(plant, today)}  ${label(plant)}`);
     return;
