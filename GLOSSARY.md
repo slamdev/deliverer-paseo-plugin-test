@@ -8,6 +8,10 @@ Says which houseplants need water today.
 One houseplant, known by its name.
 _Avoid_: Flower, item
 
+**Room**:
+Where a plant stands, known by its name. A plant is in one room or in none, and a room exists only while a plant is in it.
+_Avoid_: Location, place
+
 **Interval**:
 The number of days from one watering of a plant to the next.
 _Avoid_: Frequency, period
