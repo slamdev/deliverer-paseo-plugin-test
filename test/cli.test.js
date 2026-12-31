@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -51,4 +51,55 @@ test("watering an unknown plant is refused", () => {
   const { status, stderr } = plantCare("2026-05-01", "water", "Ficus");
   assert.equal(status, 1);
   assert.equal(stderr, "There is no Ficus\n");
+});
+
+test("a plant in a room is shown with its room", () => {
+  const added = plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Living room");
+  assert.equal(added.status, 0);
+  assert.equal(added.stdout, "");
+  assert.equal(added.stderr, "");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-02  Monstera (Living room)\n");
+  assert.equal(plantCare("2026-05-02", "due").stdout, "Monstera (Living room)\n");
+});
+
+for (const [what, ...option] of [["missing", "--room"], ["empty", "--room", ""]]) {
+  test(`adding a plant with ${what === "empty" ? "an" : "a"} ${what} room name gives the usage text and adds nothing`, () => {
+    const { status, stderr } = plantCare("2026-05-01", "add", "Monstera", "7", ...option);
+    assert.equal(status, 1);
+    assert.match(stderr, /^plant-care add <name> <days> \[--room <room>\]/);
+    assert.equal(plantCare("2026-05-01", "list").stdout, "");
+  });
+}
+
+test("plants with and without a room are shown in the order in which they were added", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Living room");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Living room");
+  assert.equal(
+    plantCare("2026-05-01", "list").stdout,
+    "2026-05-01  Monstera (Living room)\n2026-05-01  Cactus\n2026-05-01  Fern (Living room)\n",
+  );
+  assert.equal(plantCare("2026-05-01", "due").stdout, "Monstera (Living room)\nCactus\nFern (Living room)\n");
+});
+
+test("a second plant of the same name is refused even in another room", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  const { status, stderr } = plantCare("2026-05-01", "add", "Monstera", "3", "--room", "Bathroom");
+  assert.equal(status, 1);
+  assert.equal(stderr, "Monstera is there already\n");
+});
+
+test("watering a plant keeps its room", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "water", "Monstera");
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera (Kitchen)\n");
+});
+
+test("a plants.json without rooms works with list, due and water", () => {
+  const plants = [{ name: "Monstera", interval: 7, lastWatered: null }];
+  writeFileSync(path.join(folder, "plants.json"), JSON.stringify(plants));
+  assert.equal(plantCare("2026-05-01", "list").stdout, "2026-05-01  Monstera\n");
+  assert.equal(plantCare("2026-05-01", "due").stdout, "Monstera\n");
+  assert.equal(plantCare("2026-05-01", "water", "Monstera").status, 0);
+  assert.equal(plantCare("2026-05-02", "list").stdout, "2026-05-08  Monstera\n");
 });
