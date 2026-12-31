@@ -153,3 +153,44 @@ test("a moved plant keeps its interval, last watering and place in the list", ()
   plantCare("2026-05-08", "water", "Monstera");
   assert.equal(plantCare("2026-05-08", "list").stdout, "2026-05-15  Monstera (Kitchen)\n2026-05-08  Cactus\n");
 });
+
+test("the list of one room shows only its plants, matching the name exactly", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Ivy", "5", "--room", "kitchen");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Kitchen");
+  assert.equal(
+    plantCare("2026-05-01", "list", "--room", "Kitchen").stdout,
+    "2026-05-01  Monstera (Kitchen)\n2026-05-01  Fern (Kitchen)\n",
+  );
+});
+
+test("the due plants of one room leave out other rooms and plants that are not due", () => {
+  plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+  plantCare("2026-05-01", "add", "Cactus", "30");
+  plantCare("2026-05-01", "add", "Ivy", "5", "--room", "kitchen");
+  plantCare("2026-05-01", "add", "Fern", "3", "--room", "Kitchen");
+  plantCare("2026-05-01", "water", "Fern");
+  assert.equal(plantCare("2026-05-02", "due", "--room", "Kitchen").stdout, "Monstera (Kitchen)\n");
+});
+
+for (const command of ["list", "due"]) {
+  test(`${command} of a room that no plant is in prints nothing and succeeds`, () => {
+    plantCare("2026-05-01", "add", "Monstera", "7", "--room", "Kitchen");
+    const { status, stdout, stderr } = plantCare("2026-05-01", command, "--room", "Bathroom");
+    assert.equal(status, 0);
+    assert.equal(stdout, "");
+    assert.equal(stderr, "");
+  });
+
+  for (const [what, ...option] of [["a missing", "--room"], ["an empty", "--room", ""]]) {
+    test(`${command} with ${what} room name gives the usage text`, () => {
+      plantCare("2026-05-01", "add", "Monstera", "7");
+      const { status, stdout, stderr } = plantCare("2026-05-01", command, ...option);
+      assert.equal(status, 1);
+      assert.equal(stdout, "");
+      assert.match(stderr, /plant-care list \[--room <room>\]/);
+      assert.match(stderr, /plant-care due \[--room <room>\]/);
+    });
+  }
+}
